@@ -29,12 +29,14 @@ export interface RunResult {
   cash: number;
   cost: number;
   emailed: boolean;
+  ended: boolean;
+  tradingDay: boolean;
 }
 
-export async function runCycle(trigger: string, dry = false): Promise<RunResult> {
+export async function runCycle(trigger: string, dry = false, asOf?: string): Promise<RunResult> {
   const log: string[] = [];
   const meter = new TokenMeter();
-  const r: RunResult = { ok: true, log, ruleChanges: [], closed: [], opened: [], skipped: [], marketView: "", equity: 0, cash: 0, cost: 0, emailed: false };
+  const r: RunResult = { ok: true, log, ruleChanges: [], closed: [], opened: [], skipped: [], marketView: "", equity: 0, cash: 0, cost: 0, emailed: false, ended: false, tradingDay: true };
   const step = async (name: string, fn: () => Promise<void>) => {
     try {
       await fn();
@@ -75,10 +77,23 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
   });
 
   const rules = await getRules();
+  const today0 = dry && asOf ? asOf : alpaca.etDate();
+  let tradingDay = true;
+  try {
+    tradingDay = (await alpaca.getCalendar(today0, today0)).some((c) => c.date === today0);
+  } catch (e) {
+    log.push(`  calendar check failed (${(e as Error).message.slice(0, 80)}); assuming a trading day`);
+  }
+  const endDate = (rules.pilot_end_date || "").trim();
+  const ended = !!endDate && today0 > endDate;
+  r.ended = ended;
+  r.tradingDay = tradingDay;
+  if (!tradingDay) log.push(`  US market closed on ${today0}: no trades this run`);
+  if (ended) log.push(`  pilot ended (${endDate}): closing out positions, no new trades`);
   const maxHold = Math.max(1, Math.round(num(rules.max_hold_days, 3)));
   const targetHold = Math.min(maxHold, Math.max(1, Math.round(num(rules.target_hold_days, 1))));
   const forceRaw = (rules.force_close || "").trim().toUpperCase();
-  const forceAll = forceRaw === "ALL";
+  const forceAll = forceRaw === "ALL" || ended;
   const forceSet = new Set(forceRaw.split(/[,\s]+/).filter(Boolean));
   const takeProfit = num(rules.take_profit_pct, 0.04);
   const stopLoss = num(rules.stop_loss_pct, 0.03);
@@ -86,6 +101,7 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
   // 2. Sync fills, count trading days, exits, source-trust learning
   await step("Position sync & exits", async () => {
     if (dry) { log.push("  skipped in dry run"); return; }
+    if (!tradingDay) { log.push("  skipped: market closed"); return; }
     const open = await q<any>(`SELECT * FROM trades WHERE status='OPEN' ORDER BY opened_at`);
     // backfill entry fills
     for (const t of open) {
@@ -164,6 +180,8 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
 
   // 3 + 4. News, AI selection, guardrails, execution
   await step("News selection & execution", async () => {
+    if (ended) { r.marketView = `The pilot ended on ${endDate}. The system has stopped opening trades and is closing any remaining positions.`; return; }
+    if (!tradingDay) { r.marketView = `The US market is closed on ${today0} (weekend or holiday), so no trades were considered.`; return; }
     const account = await alpaca.getAccount();
     const equity = num(account.equity);
     let cash = num(account.cash);
@@ -263,6 +281,11 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
   await step("Email report", async () => {
     if (dry) { log.push("  skipped in dry run"); return; }
     if (!hasEmail()) throw new Error("Email credentials not set");
+    if (!tradingDay && !r.ruleChanges.length && trigger !== "manual") { log.push("  report skipped (market closed, nothing to report)"); return; }
+    if (ended && trigger !== "manual") {
+      const fin = await q<any>(`SELECT 1 FROM email_logs WHERE direction='OUTBOUND' AND subject LIKE '%FINAL%' LIMIT 1`);
+      if (fin.length && !r.closed.length) { log.push("  final report already sent"); return; }
+    }
     const sentToday = await q<any>(
       `SELECT 1 FROM email_logs WHERE direction='OUTBOUND' AND (created_at AT TIME ZONE 'America/New_York')::date = $1::date LIMIT 1`,
       [alpaca.etDate()]
@@ -283,7 +306,7 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
 
 async function buildReport(r: RunResult, rules: Record<string, string>) {
   const date = alpaca.etDate();
-  const subject = `Anchorline Pilot Daily Report — ${date} — ${r.opened.length} bought, ${r.closed.length} sold`;
+  const subject = `${r.ended ? "FINAL — pilot ended — " : ""}Anchorline Pilot Daily Report — ${date} — ${r.opened.length} bought, ${r.closed.length} sold`;
   const openTrades = await q<any>(`SELECT symbol, notional, entry_price, trading_days_held FROM trades WHERE status='OPEN' ORDER BY opened_at`);
   const totals = await q<any>(`SELECT COUNT(*)::int AS n, COALESCE(SUM(pnl),0) AS pnl, COUNT(*) FILTER (WHERE pnl>0)::int AS wins FROM trades WHERE status='CLOSED'`);
   const t = totals[0] || { n: 0, pnl: 0, wins: 0 };

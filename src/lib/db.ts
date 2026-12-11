@@ -32,6 +32,7 @@ export const DEFAULT_RULES: Record<string, string> = {
   max_new_trades_per_run: "6",
   target_hold_days: "1",
   force_close: "",
+  pilot_end_date: "2027-01-15",
 };
 
 export async function ensureTables() {
