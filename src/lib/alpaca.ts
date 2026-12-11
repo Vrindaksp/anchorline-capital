@@ -7,6 +7,33 @@ export const UNIVERSE = [
   "NFLX", "CRM", "DIS", "BA", "CAT", "GS", "MS", "NKE", "INTC", "UBER",
 ];
 
+export const SECTORS: Record<string, string> = {
+  AAPL: "Technology", MSFT: "Technology", NVDA: "Technology", AVGO: "Technology", AMD: "Technology", INTC: "Technology", CRM: "Technology",
+  GOOGL: "Communication", META: "Communication", NFLX: "Communication", DIS: "Communication",
+  AMZN: "Consumer Discretionary", TSLA: "Consumer Discretionary", HD: "Consumer Discretionary", NKE: "Consumer Discretionary", UBER: "Consumer Discretionary",
+  WMT: "Consumer Staples", PG: "Consumer Staples", KO: "Consumer Staples", PEP: "Consumer Staples", COST: "Consumer Staples",
+  UNH: "Healthcare", LLY: "Healthcare", JNJ: "Healthcare", MRK: "Healthcare", ABBV: "Healthcare",
+  JPM: "Financials", V: "Financials", MA: "Financials", GS: "Financials", MS: "Financials",
+  XOM: "Energy", CVX: "Energy", BA: "Industrials", CAT: "Industrials",
+};
+
+/** true if the symbol matches a blocked ticker or a blocked sector name (e.g. "energy", "tech"). */
+export function sectorBlocked(symbol: string, tokens: string[]) {
+  const sector = (SECTORS[symbol] || "").toLowerCase();
+  return tokens.some((t) => {
+    const x = t.toLowerCase().trim();
+    return x.length >= 3 && sector && (sector.includes(x) || x.includes(sector.split(" ")[0]));
+  });
+}
+
+export function hostOf(url: string, fallback = "unknown") {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return fallback;
+  }
+}
+
 export function hasAlpaca() {
   return !!(process.env.ALPACA_API_KEY && process.env.ALPACA_SECRET_KEY);
 }

@@ -4,6 +4,7 @@ import { simpleParser } from "mailparser";
 
 export interface InboundEmail {
   uid: number;
+  messageId: string;
   subject: string;
   body: string;
   from: string;
@@ -19,7 +20,7 @@ function evaluator() {
 }
 
 /** Fetch unread emails from the evaluator and mark them as read. */
-export async function fetchInstructionEmails(): Promise<InboundEmail[]> {
+export async function fetchInstructionEmails(known: Set<string>): Promise<InboundEmail[]> {
   const imap = new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
@@ -31,20 +32,22 @@ export async function fetchInstructionEmails(): Promise<InboundEmail[]> {
   await imap.connect();
   const lock = await imap.getMailboxLock("INBOX");
   try {
-    const uids = await imap.search({ seen: false, from: evaluator() }, { uid: true });
+    const uids = await imap.search({ from: evaluator(), since: new Date(Date.now() - 5 * 86400000) }, { uid: true });
     if (uids && uids.length) {
       for await (const msg of imap.fetch(uids, { source: true, envelope: true }, { uid: true })) {
         if (!msg.source) continue;
         const parsed = await simpleParser(msg.source);
+        const messageId = parsed.messageId || `uid-${msg.uid}-${(parsed.date || new Date()).toISOString()}`;
+        if (known.has(messageId)) continue;
         out.push({
           uid: msg.uid,
+          messageId,
           subject: parsed.subject || "(no subject)",
           body: (parsed.text || (typeof parsed.html === "string" ? parsed.html.replace(/<[^>]+>/g, " ") : "")).trim(),
           from: parsed.from?.text || evaluator(),
           date: (parsed.date || new Date()).toISOString(),
         });
       }
-      await imap.messageFlagsAdd(uids, ["\\Seen"], { uid: true });
     }
   } finally {
     lock.release();

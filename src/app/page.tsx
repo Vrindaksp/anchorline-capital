@@ -190,16 +190,16 @@ function Head({ m, d }: { m: any; d: any }) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="text-slate-400">
-                <tr>{["Symbol", "Status", "Entry", "Exit", "P&L", "Days", "Written Thesis", "News", "Source Trust"].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}</tr>
+                <tr>{["Symbol", "Status", "Entry", "Now / Exit", "P&L", "Days", "Written Thesis", "News", "Source Trust"].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-500/10">
                 {m.trades.map((t: any) => (
                   <tr key={t.id} className="align-top">
                     <td className="py-2.5 pr-3 font-bold">{t.symbol}</td>
                     <td className="pr-3"><Badge tone={t.status === "OPEN" ? "purple" : t.status === "CLOSED" ? "gray" : "red"}>{t.status}</Badge></td>
-                    <td className="pr-3">{t.entry_price ? usd(n(t.entry_price)) : t.notional ? `~${usd(n(t.notional), 0)}` : "—"}</td>
-                    <td className="pr-3">{t.exit_price ? usd(n(t.exit_price)) : "—"}</td>
-                    <td className={`pr-3 font-semibold ${n(t.pnl) > 0 ? "text-emerald-500" : n(t.pnl) < 0 ? "text-rose-500" : ""}`}>{t.pnl != null ? usd(n(t.pnl)) : "—"}</td>
+                    <td className="pr-3">{t.entry_price ? usd(n(t.entry_price)) : t.notional ? <span className="text-slate-400">awaiting fill<br />{usd(n(t.notional), 0)} order</span> : "—"}</td>
+                    <td className="pr-3">{t.exit_price ? usd(n(t.exit_price)) : t.current_price ? usd(n(t.current_price)) : "—"}</td>
+                    <td className={`pr-3 font-semibold ${n(t.pnl) > 0 ? "text-emerald-500" : n(t.pnl) < 0 ? "text-rose-500" : ""}`}>{t.pnl != null ? usd(n(t.pnl)) : t.unrealized_pl != null ? <span className={n(t.unrealized_pl) >= 0 ? "text-emerald-500" : "text-rose-500"}>{usd(n(t.unrealized_pl))}<br /><span className="font-normal text-slate-400">unrealized</span></span> : "—"}</td>
                     <td className="pr-3">{t.trading_days_held}</td>
                     <td className="max-w-sm pr-3 text-slate-600 dark:text-slate-300">{t.reasoning}{t.exit_reason && <div className="mt-1 text-slate-400">Exit: {t.exit_reason}</div>}</td>
                     <td className="pr-3">{t.news_url ? <a href={t.news_url} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">News URL ↗</a> : "—"}<div className="text-slate-400">{t.news_source}</div></td>
@@ -242,6 +242,15 @@ function Head({ m, d }: { m: any; d: any }) {
           )}
         </Card>
       </div>
+
+      <Card title="Recent Agent Runs">
+        {(d.runs || []).length === 0 ? <Empty text="No runs yet." /> : (
+          <table className="w-full text-xs">
+            <thead className="text-left text-slate-400"><tr><th className="pb-2">Time</th><th>Result</th><th>Tokens in/out</th><th className="text-right">Cost</th></tr></thead>
+            <tbody className="divide-y divide-slate-500/10">{d.runs.map((r: any) => <tr key={r.id}><td className="py-2 pr-3">{new Date(r.created_at).toLocaleString()}</td><td className="pr-3">{r.summary}</td><td className="pr-3">{r.input_tokens}/{r.output_tokens}</td><td className="text-right">${n(r.cost).toFixed(4)}</td></tr>)}</tbody>
+          </table>
+        )}
+      </Card>
 
       <Card title="Daily API Cost (USD)">
         <Bars data={costs.map((c) => ({ date: c.run_date, cost: n(c.cost) }))} dataKey="cost" xKey="date" fmt={(v) => `$${v.toFixed(4)}`} color="#3FD5E6" />

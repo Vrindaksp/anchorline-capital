@@ -45,21 +45,28 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
   };
 
   await ensureTables();
+  if (!dry) {
+    await q(`INSERT INTO pilot_rules (rule_key, rule_value, raw_instruction, updated_at) VALUES ('_run_lock', 'lock', 'internal', '2000-01-01') ON CONFLICT (rule_key) DO NOTHING`);
+    const got = await q(`UPDATE pilot_rules SET updated_at = NOW() WHERE rule_key = '_run_lock' AND updated_at < NOW() - INTERVAL '90 seconds' RETURNING id`);
+    if (!got.length) throw new Error("busy: another cycle ran in the last 90 seconds");
+  }
   log.push(`Run triggered by ${trigger}${dry ? " (DRY RUN: no orders, no email)" : ""} at ${new Date().toISOString()}`);
 
   // 1. Email triage
   await step("Email triage", async () => {
     if (dry) { log.push("  skipped in dry run"); return; }
     if (!hasEmail()) throw new Error("AGENT_EMAIL / AGENT_EMAIL_APP_PASSWORD not set");
-    const emails = await fetchInstructionEmails();
+    const known = new Set((await q<any>(`SELECT message_id FROM email_logs WHERE message_id IS NOT NULL`)).map((x) => x.message_id as string));
+    const emails = await fetchInstructionEmails(known);
+    const openSyms = (await q<any>(`SELECT symbol FROM trades WHERE status='OPEN'`)).map((x) => x.symbol as string);
     for (const m of emails) {
       const rules = await getRules();
-      const parsed = await parseEmail(m.subject, m.body, rules, meter);
+      const parsed = await parseEmail(m.subject, m.body, rules, openSyms, meter);
       const valid = (parsed.updated_rules || []).filter((u) => u.key in DEFAULT_RULES && u.value !== undefined);
       if (parsed.is_rule_change) {
         for (const u of valid) await upsertRule(u.key, String(u.value), `${m.subject}: ${m.body.slice(0, 1000)}`);
       }
-      await logEmail("INBOUND", m.subject, m.body, JSON.stringify({ ...parsed, updated_rules: valid }));
+      await logEmail("INBOUND", m.subject, m.body, JSON.stringify({ ...parsed, updated_rules: valid }), m.messageId);
       if (parsed.is_rule_change && valid.length) r.ruleChanges.push({ subject: m.subject, summary: parsed.summary, changes: valid });
       else r.ruleChanges.push({ subject: m.subject, summary: `No rule change: ${parsed.summary}`, changes: [] });
     }
@@ -68,6 +75,10 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
 
   const rules = await getRules();
   const maxHold = Math.max(1, Math.round(num(rules.max_hold_days, 3)));
+  const targetHold = Math.min(maxHold, Math.max(1, Math.round(num(rules.target_hold_days, 1))));
+  const forceRaw = (rules.force_close || "").trim().toUpperCase();
+  const forceAll = forceRaw === "ALL";
+  const forceSet = new Set(forceRaw.split(/[,\s]+/).filter(Boolean));
   const takeProfit = num(rules.take_profit_pct, 0.04);
   const stopLoss = num(rules.stop_loss_pct, 0.03);
 
@@ -105,7 +116,9 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
       if (!pos) continue; // not filled yet
       const plpc = num(pos.unrealized_plpc);
       let reason = "";
-      if (days >= maxHold) reason = `Max hold reached (${days}/${maxHold} trading days)`;
+      if (forceAll || forceSet.has(t.symbol)) reason = "Closed on emailed instruction";
+      else if (days >= maxHold) reason = `Max hold reached (${days}/${maxHold} trading days)`;
+      else if (days >= targetHold) reason = `Planned exit after ${days} trading day(s)`;
       else if (plpc >= takeProfit) reason = `Take-profit hit (+${(plpc * 100).toFixed(2)}%)`;
       else if (plpc <= -stopLoss) reason = `Stop-loss hit (${(plpc * 100).toFixed(2)}%)`;
       if (!reason) continue;
@@ -134,6 +147,8 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
       );
       r.closed.push({ symbol: t.symbol, pnl, reason, source: src, trust: num(rows[0]?.trust_score, 1), days, entry, exit });
     }
+
+    if (forceRaw) await upsertRule("force_close", "", "executed and cleared");
 
     // refine exit prices with actual fills from earlier closes
     const pending = await q<any>(`SELECT id, exit_order_id, entry_price, qty FROM trades WHERE status='CLOSED' AND exit_order_id IS NOT NULL AND closed_at > NOW() - INTERVAL '10 days'`);
@@ -178,7 +193,7 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
       return;
     }
 
-    const news = await alpaca.getNews(30);
+    const news = (await alpaca.getNews(30)).map((n) => ({ ...n, source: alpaca.hostOf(n.url, n.source) }));
     const trustRows = await q<any>(`SELECT source_name, trust_score FROM source_trust`);
     const trust = Object.fromEntries(trustRows.map((t) => [t.source_name, num(t.trust_score, 1)]));
     if (!news.length) {
@@ -195,7 +210,7 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
       const article = urls.get(p.news_url);
       if (!alpaca.UNIVERSE.includes(sym)) { r.skipped.push({ symbol: sym, reason: "Not in the approved universe" }); continue; }
       if (held.has(sym)) { r.skipped.push({ symbol: sym, reason: "Already held or pending" }); continue; }
-      if (blocked.has(sym)) { r.skipped.push({ symbol: sym, reason: "Blocked by pilot rule" }); continue; }
+      if (blocked.has(sym) || alpaca.sectorBlocked(sym, [...blocked])) { r.skipped.push({ symbol: sym, reason: "Blocked by pilot rule" }); continue; }
       if (!article) { r.skipped.push({ symbol: sym, reason: "News link did not match a fetched article" }); continue; }
       if (!article.symbols.includes(sym)) { r.skipped.push({ symbol: sym, reason: "Article is not tagged with this ticker" }); continue; }
       if ((trust[article.source] ?? 1) < 0.4 && num(p.conviction) < 9) { r.skipped.push({ symbol: sym, reason: `Source ${article.source} trust too low` }); continue; }
@@ -282,6 +297,8 @@ async function buildReport(r: RunResult, rules: Record<string, string>) {
     ? r.opened.map((o) => `<li><b>${o.symbol}</b> — bought ${usd(o.notional)} (conviction ${o.pick.conviction}/10)<br/>News: <a href="${esc(o.pick.news_url)}">${esc(o.pick.headline)}</a> (${esc(o.pick.news_source)})<br/>Thesis: ${esc(o.pick.thesis)}</li>`).join("")
     : `<li>No new positions opened. Why: ${esc(r.marketView || "no article met the bar for a high-conviction, news-driven trade.")}</li>`;
   const skippedHtml = r.skipped.length ? `<p><b>Ideas rejected by guardrails:</b> ${r.skipped.map((s) => `${esc(s.symbol)} (${esc(s.reason)})`).join("; ")}</p>` : "";
+  const errs = r.log.filter((l) => l.startsWith("✗"));
+  const errHtml = errs.length ? `<h3 style="color:#dc2626">System issues</h3><ul>${errs.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>` : "";
   const holdingsHtml = openTrades.length
     ? openTrades.map((o: any) => `<li>${o.symbol}: ${usd(num(o.notional))}${o.entry_price ? ` @ ${usd(num(o.entry_price))}` : " (fill pending)"}, day ${o.trading_days_held}/${rules.max_hold_days}</li>`).join("")
     : "<li>None</li>";
@@ -293,7 +310,7 @@ async function buildReport(r: RunResult, rules: Record<string, string>) {
 <h3>Active rules</h3><ul>${rulesHtml}</ul>
 <h3>Sold / closed</h3><ul>${closedHtml}</ul>
 <h3>Bought / opened</h3><ul>${openedHtml}</ul>${skippedHtml}
-<h3>Open positions</h3><ul>${holdingsHtml}</ul>
+${errHtml}<h3>Open positions</h3><ul>${holdingsHtml}</ul>
 <p style="color:#666;font-size:12px">AI cost this run: $${r.cost.toFixed(4)}. Paper trading only — no real money. Sent automatically by the Anchorline pilot agent.</p></div>`;
   const text = html.replace(/<br\/?>/g, "\n").replace(/<\/(li|p|h2|h3)>/g, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
   return { subject, html, text };

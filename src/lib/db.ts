@@ -30,6 +30,8 @@ export const DEFAULT_RULES: Record<string, string> = {
   stop_loss_pct: "0.03",
   blocked_symbols: "",
   max_new_trades_per_run: "6",
+  target_hold_days: "1",
+  force_close: "",
 };
 
 export async function ensureTables() {
@@ -87,6 +89,7 @@ export async function ensureTables() {
     summary TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
   )`);
+  await q(`ALTER TABLE email_logs ADD COLUMN IF NOT EXISTS message_id TEXT`);
   for (const [k, v] of Object.entries(DEFAULT_RULES)) {
     await q(
       `INSERT INTO pilot_rules (rule_key, rule_value, raw_instruction) VALUES ($1,$2,'default') ON CONFLICT (rule_key) DO NOTHING`,
@@ -111,11 +114,12 @@ export async function upsertRule(key: string, value: string, raw: string) {
   );
 }
 
-export async function logEmail(direction: "INBOUND" | "OUTBOUND", subject: string, body: string, parsed: string) {
-  await q(`INSERT INTO email_logs (direction, subject, body, parsed_action) VALUES ($1,$2,$3,$4)`, [
+export async function logEmail(direction: "INBOUND" | "OUTBOUND", subject: string, body: string, parsed: string, messageId: string | null = null) {
+  await q(`INSERT INTO email_logs (direction, subject, body, parsed_action, message_id) VALUES ($1,$2,$3,$4,$5)`, [
     direction,
     subject,
     body.slice(0, 20000),
     parsed,
+    messageId,
   ]);
 }

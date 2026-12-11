@@ -41,7 +41,7 @@ export interface EmailParse {
   summary: string;
 }
 
-export function parseEmail(subject: string, body: string, rules: Record<string, string>, meter: TokenMeter) {
+export function parseEmail(subject: string, body: string, rules: Record<string, string>, held: string[], meter: TokenMeter) {
   const prompt = `You are the compliance parser for Anchorline Capital's autonomous paper-trading pilot.
 The investment head (Karthik) may email changes to the pilot's conditions. Decide whether this email changes any trading rule.
 
@@ -53,12 +53,16 @@ Rule key meanings:
 - max_hold_days: max US trading days to hold a position (integer)
 - min_cash_reserve_pct: fraction of equity always kept as cash (e.g. "0.15")
 - take_profit_pct / stop_loss_pct: early exit thresholds as fractions
-- blocked_symbols: comma-separated tickers or sectors the system must not buy
+- blocked_symbols: comma-separated tickers or sector names the system must not buy (sectors used: Technology, Communication, Consumer Discretionary, Consumer Staples, Healthcare, Financials, Energy, Industrials). Merge with the existing list unless told to replace it.
+- target_hold_days: integer, how many trading days the system normally holds a position before selling (never above max_hold_days)
+- force_close: tickers to SELL IMMEDIATELY (comma-separated) or ALL to liquidate everything; use only when the email explicitly orders selling now. Consider the open positions listed below.
 - max_new_trades_per_run: integer cap of new buys per run
 - custom_constraints: any other instruction in plain English (e.g. "no energy stocks", "only buy on earnings news"). Merge with existing custom constraints rather than dropping them unless the email says to replace them.
 
 Use ONLY these keys. Express percentages as decimal fractions. If the email is not an instruction (e.g. a greeting, question, spam), set is_rule_change=false and updated_rules=[].
 In summary, write one or two sentences describing what was asked and what you changed.
+
+OPEN POSITIONS RIGHT NOW: ${held.join(", ") || "none"}
 
 EMAIL SUBJECT: ${subject}
 EMAIL BODY:

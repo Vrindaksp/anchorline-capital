@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   try {
     return NextResponse.json(await runCycle("cron", req.nextUrl.searchParams.get("dry") === "1"));
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: (e as Error).message.startsWith("busy") ? 429 : 500 });
   }
 }
 
@@ -29,6 +29,6 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json(await runCycle(sameOrigin ? "manual" : "cron"));
   } catch (e) {
-    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: (e as Error).message.startsWith("busy") ? 429 : 500 });
   }
 }
