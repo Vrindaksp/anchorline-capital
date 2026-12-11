@@ -20,14 +20,14 @@ export function Card({ title, children, className = "", right }: { title?: strin
   );
 }
 
-export function Kpi({ label, value, sub, trend, data, color }: { label: string; value: string; sub?: string; trend?: number; data: number[]; color: string }) {
+export function Kpi({ label, value, sub, trend, data, color, hint }: { label: string; value: string; sub?: string; trend?: number; data: number[]; color: string; hint?: string }) {
   const pts = data.length > 1 ? data.map((v, i) => ({ i, v })) : [{ i: 0, v: 0 }, { i: 1, v: 0 }];
   const id = `g${color.replace("#", "")}${label.replace(/\W/g, "")}`;
   return (
     <Card>
       <div className="flex items-start justify-between">
         <div>
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
+          <div className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">{label}{hint && <InfoTip text={hint} />}</div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{value}</div>
           {sub && (
             <div className={`mt-1 text-xs font-medium ${!trend ? "text-slate-500" : trend > 0 ? "text-emerald-500" : "text-rose-500"}`}>
@@ -158,5 +158,14 @@ export function Skeleton() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl bg-slate-500/10" />)}</div>
       <div className="grid gap-4 xl:grid-cols-3"><div className="h-72 rounded-2xl bg-slate-500/10 xl:col-span-2" /><div className="h-72 rounded-2xl bg-slate-500/10" /></div>
     </div>
+  );
+}
+
+export function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="group relative inline-flex" tabIndex={0} aria-label={text}>
+      <span className="flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-slate-400/60 text-[10px] font-bold text-slate-400 group-hover:border-brand group-hover:text-brand group-focus:border-brand group-focus:text-brand">i</span>
+      <span role="tooltip" className="pointer-events-none invisible absolute left-1/2 top-5 z-30 w-56 -translate-x-1/2 rounded-xl bg-slate-900 p-3 text-left text-xs font-normal leading-snug text-slate-100 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 dark:bg-slate-700">{text}</span>
+    </span>
   );
 }
