@@ -165,7 +165,7 @@ export function InfoTip({ text }: { text: string }) {
   return (
     <span className="group relative inline-flex" tabIndex={0} aria-label={text}>
       <span className="flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-slate-400/60 text-[10px] font-bold text-slate-400 group-hover:border-brand group-hover:text-brand group-focus:border-brand group-focus:text-brand">i</span>
-      <span role="tooltip" className="pointer-events-none invisible absolute left-1/2 top-5 z-30 w-56 -translate-x-1/2 rounded-xl bg-slate-900 p-3 text-left text-xs font-normal leading-snug text-slate-100 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 dark:bg-slate-700">{text}</span>
+      <span role="tooltip" className="pointer-events-none absolute left-1/2 top-5 z-30 hidden w-56 -translate-x-1/2 rounded-xl bg-slate-900 p-3 text-left text-xs font-normal leading-snug text-slate-100 shadow-xl group-hover:block group-focus:block dark:bg-slate-700">{text}</span>
     </span>
   );
 }

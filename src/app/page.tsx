@@ -180,7 +180,7 @@ export default function Page() {
   const nextRun = nextRunAfter(now);
 
   return (
-    <div className="min-h-screen bg-lbg text-slate-800 dark:bg-dbg dark:text-slate-100">
+    <div className="min-h-screen overflow-x-clip bg-lbg text-slate-800 dark:bg-dbg dark:text-slate-100">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-white p-5 dark:bg-[#1A1F36] md:flex">
         <div className="text-lg font-extrabold tracking-tight text-brand">ANCHORLINE<span className="block text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
         <p className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Choose your view</p>
