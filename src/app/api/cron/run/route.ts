@@ -15,7 +15,7 @@ function authorized(req: NextRequest) {
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
-    return NextResponse.json(await runCycle("cron"));
+    return NextResponse.json(await runCycle("cron", req.nextUrl.searchParams.get("dry") === "1"));
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }

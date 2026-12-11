@@ -30,7 +30,7 @@ export interface RunResult {
   emailed: boolean;
 }
 
-export async function runCycle(trigger: string): Promise<RunResult> {
+export async function runCycle(trigger: string, dry = false): Promise<RunResult> {
   const log: string[] = [];
   const meter = new TokenMeter();
   const r: RunResult = { ok: true, log, ruleChanges: [], closed: [], opened: [], skipped: [], marketView: "", equity: 0, cash: 0, cost: 0, emailed: false };
@@ -45,10 +45,11 @@ export async function runCycle(trigger: string): Promise<RunResult> {
   };
 
   await ensureTables();
-  log.push(`Run triggered by ${trigger} at ${new Date().toISOString()}`);
+  log.push(`Run triggered by ${trigger}${dry ? " (DRY RUN: no orders, no email)" : ""} at ${new Date().toISOString()}`);
 
   // 1. Email triage
   await step("Email triage", async () => {
+    if (dry) { log.push("  skipped in dry run"); return; }
     if (!hasEmail()) throw new Error("AGENT_EMAIL / AGENT_EMAIL_APP_PASSWORD not set");
     const emails = await fetchInstructionEmails();
     for (const m of emails) {
@@ -72,6 +73,7 @@ export async function runCycle(trigger: string): Promise<RunResult> {
 
   // 2. Sync fills, count trading days, exits, source-trust learning
   await step("Position sync & exits", async () => {
+    if (dry) { log.push("  skipped in dry run"); return; }
     const open = await q<any>(`SELECT * FROM trades WHERE status='OPEN' ORDER BY opened_at`);
     // backfill entry fills
     for (const t of open) {
@@ -201,6 +203,11 @@ export async function runCycle(trigger: string): Promise<RunResult> {
       if (size < 100) { r.skipped.push({ symbol: sym, reason: "Cash reserve floor reached" }); break; }
 
       try {
+        if (dry) {
+          cash -= size; held.add(sym);
+          r.opened.push({ symbol: sym, notional: size, pick: { ...p, headline: article.headline, news_source: article.source } });
+          continue;
+        }
         const order = await alpaca.submitNotionalBuy(sym, size);
         await q(
           `INSERT INTO trades (alpaca_order_id, symbol, side, notional, status, opened_at, trading_days_held, news_headline, news_url, news_source, reasoning, conviction)
@@ -225,6 +232,7 @@ export async function runCycle(trigger: string): Promise<RunResult> {
   // 5. Costs + report
   r.cost = meter.cost;
   await step("Cost log", async () => {
+    if (dry) return;
     await q(`INSERT INTO system_costs (run_date, input_tokens, output_tokens, estimated_cost_usd, summary) VALUES ($1,$2,$3,$4,$5)`, [
       alpaca.etDate(),
       meter.input,
@@ -235,6 +243,7 @@ export async function runCycle(trigger: string): Promise<RunResult> {
   });
 
   await step("Email report", async () => {
+    if (dry) { log.push("  skipped in dry run"); return; }
     if (!hasEmail()) throw new Error("Email credentials not set");
     const sentToday = await q<any>(
       `SELECT 1 FROM email_logs WHERE direction='OUTBOUND' AND (created_at AT TIME ZONE 'America/New_York')::date = $1::date LIMIT 1`,
