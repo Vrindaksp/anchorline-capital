@@ -8,7 +8,7 @@ export const PALETTE = ["#6C5DD3", "#FF754C", "#3FD5E6", "#EA3E50", "#4F8BFF", "
 
 export function Card({ title, children, className = "", right }: { title?: string; children: React.ReactNode; className?: string; right?: React.ReactNode }) {
   return (
-    <div className={`rounded-2xl bg-white p-5 shadow-sm dark:bg-dcard ${className}`}>
+    <div className={`rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-dcard ${className}`}>
       {(title || right) && (
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</h3>
@@ -135,4 +135,28 @@ export function Empty({ text }: { text: string }) {
 export function Badge({ children, tone }: { children: React.ReactNode; tone: "green" | "red" | "purple" | "gray" }) {
   const t = { green: "bg-emerald-500/15 text-emerald-500", red: "bg-rose-500/15 text-rose-500", purple: "bg-brand/15 text-brand", gray: "bg-slate-500/15 text-slate-500" }[tone];
   return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${t}`}>{children}</span>;
+}
+
+export function Progress({ value, max, label }: { value: number; max: number; label: string }) {
+  const pctDone = Math.min(100, (value / max) * 100);
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
+        <span>{label}</span>
+        <span className="font-semibold text-slate-700 dark:text-slate-200">{value} / {max}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-slate-500/15">
+        <div className="h-full rounded-full bg-gradient-to-r from-brand to-[#3FD5E6] transition-all" style={{ width: pctDone + "%" }} />
+      </div>
+    </div>
+  );
+}
+
+export function Skeleton() {
+  return (
+    <div className="animate-pulse space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl bg-slate-500/10" />)}</div>
+      <div className="grid gap-4 xl:grid-cols-3"><div className="h-72 rounded-2xl bg-slate-500/10 xl:col-span-2" /><div className="h-72 rounded-2xl bg-slate-500/10" /></div>
+    </div>
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Badge, Bars, Card, Donut, EquityChart, Kpi, usd, pct, Empty } from "@/components/ui";
+import { Badge, Bars, Card, Donut, EquityChart, Kpi, Progress, Skeleton, usd, pct, Empty } from "@/components/ui";
 
 type Role = "owner" | "head" | "family";
 const ROLES: { id: Role; name: string; sub: string }[] = [
@@ -8,6 +8,18 @@ const ROLES: { id: Role; name: string; sub: string }[] = [
   { id: "head", name: "Karthik", sub: "Investment Head" },
   { id: "family", name: "Client Family", sub: "Family Portal" },
 ];
+const ICONS: Record<Role, string> = {
+  owner: "M3 12l9-9 9 9M5 10v10h14V10",
+  head: "M4 19V5m0 14h16M8 15l3-4 3 3 5-7",
+  family: "M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2m18 0v-2a4 4 0 00-3-3.9M16 4a4 4 0 010 7.8M10 11a4 4 0 100-8 4 4 0 000 8z",
+};
+function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={d} />
+    </svg>
+  );
+}
 const START_EQUITY = 100000;
 const n = (v: any) => (v == null ? 0 : Number(v));
 
@@ -18,11 +30,14 @@ export default function Page() {
   const [family, setFamily] = useState(1);
   const [running, setRunning] = useState(false);
   const [runMsg, setRunMsg] = useState<string>("");
+  const [updated, setUpdated] = useState<Date | null>(null);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/data", { cache: "no-store" });
       setData(await res.json());
+      setUpdated(new Date());
     } catch {
       setData({ warnings: ["Could not reach /api/data"], trades: [], positions: [], history: [], rules: [], emails: [], costs: [], trust: [] });
     }
@@ -90,8 +105,8 @@ export default function Page() {
       {ROLES.map((r) => (
         <button key={r.id} onClick={() => setRole(r.id)}
           className={`flex w-full flex-col rounded-xl px-4 py-2.5 text-left text-sm transition ${role === r.id ? "bg-brand text-white shadow-lg shadow-brand/30" : "text-slate-500 hover:bg-slate-500/10 dark:text-slate-300"}`}>
-          <span className="font-semibold">{r.name}</span>
-          <span className={`text-xs ${role === r.id ? "text-white/80" : "text-slate-400"}`}>{r.sub}</span>
+          <span className="flex items-center gap-2 font-semibold"><Icon d={ICONS[r.id]} />{r.name}</span>
+          <span className={`pl-6 text-xs ${role === r.id ? "text-white/80" : "text-slate-400"}`}>{r.sub}</span>
         </button>
       ))}
     </nav>
@@ -102,7 +117,11 @@ export default function Page() {
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-white p-5 dark:bg-[#1A1F36] md:flex">
         <div className="text-lg font-extrabold tracking-tight text-brand">ANCHORLINE<span className="block text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
         {nav}
-        <div className="mt-auto flex items-center justify-between rounded-xl bg-slate-500/10 px-3 py-2 text-sm">
+        <div className="mt-auto mb-3 rounded-xl bg-brand/10 p-3 text-xs text-brand">
+          <div className="font-semibold">Pilot window</div>
+          <div className="mt-0.5 text-slate-500 dark:text-slate-300">14–18 Dec 2026 · runs automatically each US trading day</div>
+        </div>
+        <div className="flex items-center justify-between rounded-xl bg-slate-500/10 px-3 py-2 text-sm">
           <span className="text-slate-500 dark:text-slate-300">{dark ? "Dark mode" : "Light mode"}</span>
           <button aria-label="Toggle theme" onClick={() => setDark(!dark)} className={`relative h-6 w-11 rounded-full transition ${dark ? "bg-brand" : "bg-slate-300"}`}>
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${dark ? "left-5" : "left-0.5"}`} />
@@ -117,6 +136,8 @@ export default function Page() {
             <p className="text-xs text-slate-500">AI news-driven paper-trading pilot · Alpaca paper account · not investment advice</p>
           </div>
           <div className="flex items-center gap-3">
+            <input value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value) setRole("head"); }} placeholder="Search symbol…" className="hidden w-40 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-sm outline-none focus:border-brand dark:border-white/5 dark:bg-dcard lg:block" />
+            <button onClick={load} title="Refresh data" className="hidden items-center gap-1 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs text-slate-500 dark:border-white/5 dark:bg-dcard dark:text-slate-300 sm:flex">↻ {updated ? updated.toLocaleTimeString() : "…"}</button>
             <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="rounded-xl bg-white px-3 py-2 text-sm shadow-sm outline-none dark:bg-dcard md:hidden">
               {ROLES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
@@ -135,7 +156,7 @@ export default function Page() {
           {data?.warnings?.length > 0 && (
             <div className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-600 dark:text-amber-400">{data.warnings.join(" · ")}</div>
           )}
-          {!data ? <Empty text="Loading portfolio…" /> : role === "owner" ? <Owner m={m} /> : role === "head" ? <Head m={m} d={data} /> : <Family m={m} family={family} setFamily={setFamily} />}
+          {!data ? <Skeleton /> : role === "owner" ? <Owner m={m} /> : role === "head" ? <Head m={m} d={data} query={query} /> : <Family m={m} family={family} setFamily={setFamily} />}
         </main>
       </div>
     </div>
@@ -157,6 +178,34 @@ function Owner({ m }: { m: any }) {
         <Card title="Equity Curve" className="xl:col-span-2"><EquityChart data={m.history} /></Card>
         <Card title="Allocation"><Donut data={alloc} center="Equity" /></Card>
       </div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card title="Open Positions" className="xl:col-span-2">
+          {m.open.length === 0 ? <Empty text="No open positions right now." /> : (
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-slate-400"><tr><th className="pb-2">Symbol</th><th>Entry</th><th>Now</th><th className="text-right">Unrealized</th></tr></thead>
+              <tbody className="divide-y divide-slate-500/10">
+                {m.open.map((t: any) => (
+                  <tr key={t.id}>
+                    <td className="py-2 font-bold">{t.symbol}</td>
+                    <td>{t.entry_price ? usd(n(t.entry_price)) : <span className="text-xs text-slate-400">awaiting fill</span>}</td>
+                    <td>{t.current_price ? usd(n(t.current_price)) : "—"}</td>
+                    <td className={`text-right font-semibold ${n(t.unrealized_pl) >= 0 ? "text-emerald-500" : "text-rose-500"}`}>{t.unrealized_pl != null ? usd(n(t.unrealized_pl)) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
+        <Card title="Pilot Progress">
+          <div className="space-y-4">
+            <Progress value={m.closed.length} max={20} label="Completed trades (goal 20)" />
+            <div className="grid grid-cols-2 gap-3 text-center text-xs text-slate-500">
+              <div className="rounded-xl bg-slate-500/10 p-3"><div className="text-lg font-bold text-slate-900 dark:text-white">{m.open.length}</div>open now</div>
+              <div className="rounded-xl bg-slate-500/10 p-3"><div className="text-lg font-bold text-slate-900 dark:text-white">{usd(m.realized)}</div>realized P&amp;L</div>
+            </div>
+          </div>
+        </Card>
+      </div>
       <Card title="Recent Activity">
         {feed.length === 0 ? <Empty text="No trades yet. The agent runs automatically each US trading day." /> : (
           <ul className="divide-y divide-slate-500/10 text-sm">
@@ -173,7 +222,9 @@ function Owner({ m }: { m: any }) {
   );
 }
 
-function Head({ m, d }: { m: any; d: any }) {
+function Head({ m, d, query }: { m: any; d: any; query: string }) {
+  const [filter, setFilter] = useState<"ALL" | "OPEN" | "CLOSED">("ALL");
+  const shown = m.trades.filter((t: any) => (filter === "ALL" || t.status === filter) && (!query || String(t.symbol).toLowerCase().includes(query.toLowerCase())));
   const costs: any[] = d.costs || [];
   const total = costs.reduce((s, c) => s + n(c.cost), 0);
   return (
@@ -185,15 +236,20 @@ function Head({ m, d }: { m: any; d: any }) {
         <Kpi label="AI Cost to Date" value={`$${total.toFixed(4)}`} sub={`${costs.length} day(s)`} data={costs.map((c) => n(c.cost))} color="#3FD5E6" />
       </div>
 
-      <Card title="Trade Audit Table">
-        {m.trades.length === 0 ? <Empty text="No trades recorded yet." /> : (
+      <Card title="Trade Audit Table" right={
+        <div className="flex gap-1 rounded-xl bg-slate-500/10 p-1 text-xs">
+          {(["ALL", "OPEN", "CLOSED"] as const).map((f) => <button key={f} onClick={() => setFilter(f)} className={`rounded-lg px-3 py-1 font-semibold ${filter === f ? "bg-brand text-white" : "text-slate-500"}`}>{f}</button>)}
+        </div>
+      }>
+        <div className="mb-4"><Progress value={m.closed.length} max={20} label="Completed trades toward the committee goal" /></div>
+        {shown.length === 0 ? <Empty text="No trades recorded yet." /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="text-slate-400">
                 <tr>{["Symbol", "Status", "Entry", "Now / Exit", "P&L", "Days", "Written Thesis", "News", "Source Trust"].map((h) => <th key={h} className="pb-2 pr-3 font-medium">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-500/10">
-                {m.trades.map((t: any) => (
+                {shown.map((t: any) => (
                   <tr key={t.id} className="align-top">
                     <td className="py-2.5 pr-3 font-bold">{t.symbol}</td>
                     <td className="pr-3"><Badge tone={t.status === "OPEN" ? "purple" : t.status === "CLOSED" ? "gray" : "red"}>{t.status}</Badge></td>
