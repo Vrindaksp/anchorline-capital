@@ -30,8 +30,8 @@ export function Kpi({ label, value, sub, trend, data, color }: { label: string; 
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{value}</div>
           {sub && (
-            <div className={`mt-1 text-xs font-medium ${trend == null ? "text-slate-500" : trend >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
-              {trend != null && (trend >= 0 ? "▲ " : "▼ ")}
+            <div className={`mt-1 text-xs font-medium ${!trend ? "text-slate-500" : trend > 0 ? "text-emerald-500" : "text-rose-500"}`}>
+              {!!trend && (trend > 0 ? "▲ " : "▼ ")}
               {sub}
             </div>
           )}

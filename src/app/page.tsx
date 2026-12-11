@@ -180,7 +180,7 @@ function Head({ m, d }: { m: any; d: any }) {
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Closed Trades (goal ≥ 20)" value={String(m.closed.length)} sub={`${m.open.length} open`} data={m.cumPnl} color="#6C5DD3" />
-        <Kpi label="Realized P&L" value={usd(m.realized)} trend={m.realized} sub={m.realized >= 0 ? "net gain" : "net loss"} data={m.cumPnl} color={m.realized >= 0 ? "#2FCB8E" : "#EA3E50"} />
+        <Kpi label="Realized P&L" value={usd(m.realized)} trend={m.closed.length ? m.realized : undefined} sub={!m.closed.length ? "no closed trades yet" : m.realized > 0 ? "net gain" : m.realized < 0 ? "net loss" : "break-even"} data={m.cumPnl} color={m.realized >= 0 ? "#2FCB8E" : "#EA3E50"} />
         <Kpi label="Win Rate" value={m.closed.length ? `${m.winRate.toFixed(0)}%` : "—"} data={m.winSeries} color="#FF754C" />
         <Kpi label="AI Cost to Date" value={`$${total.toFixed(4)}`} sub={`${costs.length} day(s)`} data={costs.map((c) => n(c.cost))} color="#3FD5E6" />
       </div>
