@@ -1,7 +1,7 @@
 import { UNIVERSE, type NewsItem } from "./alpaca";
 
-// SEC asks automated clients to identify themselves; a generic name is used on purpose.
-const UA = "AnchorlinePilot/1.0 (educational paper-trading research)";
+// SEC asks automated clients to identify themselves with a contact address (the agent mailbox).
+const UA = `AnchorlinePilot/1.0 (educational paper-trading research; ${process.env.AGENT_EMAIL || "contact-unavailable"})`;
 
 const ITEM_LABELS: Record<string, string> = {
   "1.01": "Entry into a material definitive agreement",
@@ -21,21 +21,13 @@ const ITEM_LABELS: Record<string, string> = {
   "8.01": "Other events",
 };
 
-let cikCache: Record<string, string> | null = null;
+// Fixed CIK numbers for the watchlist (avoids the www.sec.gov ticker file, which blocks some cloud IPs).
+const CIKS: Record<string, string> = {"AAPL":"0000320193","GOOGL":"0001652044","MSFT":"0000789019","NVDA":"0001045810","AMZN":"0001018724","META":"0001326801","AVGO":"0001730168","TSLA":"0001318605","LLY":"0000059478","WMT":"0000104169","JPM":"0000019617","V":"0001403161","AMD":"0000002488","XOM":"0002115436","JNJ":"0000200406","MA":"0001141391","ABBV":"0001551152","COST":"0000909832","KO":"0000021344","CVX":"0000093410","PG":"0000080424","HD":"0000354950","MRK":"0000310158","UNH":"0000731766","INTC":"0000050863","MS":"0000895421","CAT":"0000018230","NFLX":"0001065280","GS":"0000886982","DIS":"0001744489","PEP":"0000077476","CRM":"0001108524","UBER":"0001543151","BA":"0000012927","NKE":"0000320187"};
 
 async function sec<T>(url: string, text = false): Promise<T> {
   const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "*/*" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`SEC ${res.status} ${url}`);
   return (text ? await res.text() : await res.json()) as T;
-}
-
-async function cikMap() {
-  if (cikCache) return cikCache;
-  const raw = await sec<Record<string, { cik_str: number; ticker: string }>>("https://www.sec.gov/files/company_tickers.json");
-  const map: Record<string, string> = {};
-  for (const v of Object.values(raw)) map[v.ticker.toUpperCase()] = String(v.cik_str).padStart(10, "0");
-  cikCache = map;
-  return map;
 }
 
 function stripHtml(html: string) {
@@ -51,7 +43,9 @@ function stripHtml(html: string) {
 
 /** Recent 8-K filings (last `hours`) for the watchlist, shaped like news articles. */
 export async function getRecentFilings(hours = 40, max = 12): Promise<NewsItem[]> {
-  const ciks = await cikMap();
+  const ciks = CIKS;
+  let failed = 0;
+  let lastErr = "";
   const cutoff = Date.now() - hours * 3600 * 1000;
   const found: (NewsItem & { _t: number })[] = [];
 
@@ -83,12 +77,14 @@ export async function getRecentFilings(hours = 40, max = 12): Promise<NewsItem[]
             _t: t,
           });
         }
-      } catch {
-        /* skip a ticker on SEC error */
+      } catch (e) {
+        failed++;
+        lastErr = (e as Error).message;
       }
     })
   );
 
+  if (failed > UNIVERSE.length / 2) throw new Error(`${failed}/${UNIVERSE.length} ticker lookups failed (${lastErr})`);
   const latest = found.sort((a, b) => b._t - a._t).slice(0, max);
   // enrich the newest filings with a short excerpt of the filing text
   await Promise.all(

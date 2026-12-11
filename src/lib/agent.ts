@@ -194,7 +194,7 @@ export async function runCycle(trigger: string, dry = false): Promise<RunResult>
       return;
     }
 
-    const filings = await getRecentFilings().catch(() => []);
+    const filings = await getRecentFilings().catch((e) => { log.push(`  SEC fetch failed: ${(e as Error).message}`); return []; });
     log.push(`  ${filings.length} recent SEC 8-K filing(s) added to the news pool`);
     const news = [...(await alpaca.getNews(30)).map((n) => ({ ...n, source: alpaca.hostOf(n.url, n.source) })), ...filings].sort((a, b) => b.created_at.localeCompare(a.created_at));
     const trustRows = await q<any>(`SELECT source_name, trust_score FROM source_trust`);
