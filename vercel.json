@@ -1,0 +1,9 @@
+{
+  "crons": [
+    { "path": "/api/cron/run", "schedule": "30 13 * * 1-5" },
+    { "path": "/api/cron/run", "schedule": "45 14 * * 1-5" }
+  ],
+  "functions": {
+    "src/app/api/cron/run/route.ts": { "maxDuration": 300 }
+  }
+}
