@@ -118,6 +118,7 @@ Hard requirements:
 - Every pick MUST be triggered by one specific article below. Copy its exact url, source and headline.
 - Only pick tickers that the article is actually about and that appear in its symbols list.
 - A trade without a good reason is worse than no trade. If no article is a strong, fresh, positive catalyst (earnings beat, upgrade, major contract, product approval, buyback, guidance raise), return an empty picks array and explain why in market_view.
+- Articles with source=sec.gov are raw SEC Form 8-K filings: they state facts without sentiment. Pick one only if the disclosed item (see its excerpt) clearly supports a rise, e.g. a material agreement, acquisition, buyback or clearly strong results. Routine items (5.07 vote results, 7.01 only, 5.02 officer changes, bare 9.01) are not catalysts. A filing that confirms news already in the list is stronger evidence for that news.
 - Skip tickers already held: ${heldSymbols.join(", ") || "none"}.
 - Weigh each article by its source trust score (0.2 = has led us wrong, 2.0 = very reliable; unseen sources = 1.0). Prefer higher-trust sources.
 - Obey these active pilot rules: ${JSON.stringify(rules)}
