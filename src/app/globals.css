@@ -23,3 +23,7 @@ html.dark body {
 @keyframes introRing { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(6); opacity: 0; } }
 @keyframes introLetter { from { opacity: 0; transform: translateY(16px); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
 @keyframes introFade { from { opacity: 0; } to { opacity: 1; } }
+
+button, a, [role="tab"], summary { -webkit-tap-highlight-color: transparent; }
+button, [role="tab"], summary { -webkit-user-select: none; user-select: none; }
+::selection { background: rgba(108, 93, 211, 0.3); }
