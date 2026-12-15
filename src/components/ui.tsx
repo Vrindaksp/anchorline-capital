@@ -121,7 +121,7 @@ export function Bars({ data, dataKey, xKey, fmt, color = "#6C5DD3" }: { data: an
           <CartesianGrid strokeDasharray="3 3" stroke="#8884" vertical={false} />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "#94a3b8" }} tickLine={false} axisLine={false} />
           <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => (fmt ? fmt(Number(v)) : String(v))} />
-          <Tooltip formatter={(v) => (fmt ? fmt(Number(v)) : String(v))} contentStyle={{ borderRadius: 12, border: "none", background: "#1B1E3A", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" }} labelStyle={{ color: "#cbd5e1", fontWeight: 600 }} itemStyle={{ color: "#fff" }} />
+          <Tooltip cursor={{ fill: "rgba(108,93,211,0.07)", stroke: "rgba(108,93,211,0.35)", strokeWidth: 1, radius: 10 }} formatter={(v) => (fmt ? fmt(Number(v)) : String(v))} contentStyle={{ borderRadius: 12, border: "none", background: "#1B1E3A", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" }} labelStyle={{ color: "#cbd5e1", fontWeight: 600 }} itemStyle={{ color: "#fff" }} />
           <Bar dataKey={dataKey} radius={[6, 6, 0, 0]}>
             {data.map((d, i) => <Cell key={i} fill={dataKey === "pnl" && d.pnl < 0 ? "#EA3E50" : color} />)}
           </Bar>
