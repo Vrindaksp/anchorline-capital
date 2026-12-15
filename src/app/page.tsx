@@ -548,10 +548,10 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
 function HeroDecor() {
   const pins: [number, number, number][] = [[4, 40, 30], [10, 70, 70], [17, 34, 20], [24, 56, 56], [31, 80, 24], [38, 44, 64], [46, 66, 30], [54, 38, 58], [61, 84, 22], [69, 48, 62], [76, 72, 32], [83, 40, 54], [90, 62, 26], [96, 36, 60]];
   const tiles: [number, number, number, number][] = [[4, 55, 18, 16], [26, 30, 16, 14], [48, 62, 20, 16], [68, 24, 16, 14], [80, 58, 16, 16]];
-  const labels: [string, number, number][] = [["+1.21%", 10, 120], ["+0.81%", 33, 190], ["+2.36%", 72, 150], ["+0.64%", 91, 210]];
+  const labels: [string, number, number][] = [["+1.21%", 9, 110], ["+0.81%", 27, 150], ["+2.36%", 76, 120], ["+0.64%", 91, 150]];
   const fade = "linear-gradient(to top, black 40%, transparent 100%)";
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-80 overflow-hidden" style={{ maskImage: fade, WebkitMaskImage: fade }}>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-64 overflow-hidden" style={{ maskImage: fade, WebkitMaskImage: fade }}>
       <div className="absolute inset-x-[-25%] bottom-[-30px] h-72 origin-bottom" style={{ transform: "perspective(520px) rotateX(62deg)", backgroundImage: "linear-gradient(rgba(108,93,211,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(108,93,211,.22) 1px, transparent 1px)", backgroundSize: "70px 70px" }}>
         {tiles.map(([l, t, w, hh], k) => <div key={k} className="absolute bg-brand/20" style={{ left: `${l}%`, top: `${t}%`, width: `${w}%`, height: `${hh}%` }} />)}
       </div>
