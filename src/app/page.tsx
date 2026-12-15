@@ -888,8 +888,9 @@ function Tour({ i, setI, role, goto, onClose }: { i: number; setI: (n: number) =
         const vh = window.innerHeight;
         if (!scrolled) {
           scrolled = true;
-          const h = Math.min(r.height, vh * 0.38);
-          window.scrollTo({ top: window.scrollY + r.top - (vh - h) / 2 + (r.height > vh * 0.55 ? vh * 0.12 : 0), behavior: "smooth" });
+          const tall = r.height > vh * 0.4;
+          const h = Math.min(r.height, vh * 0.32);
+          window.scrollTo({ top: window.scrollY + r.top - (tall ? 150 : (vh - h) / 2), behavior: "smooth" });
         }
         setRect((p) => (p && Math.abs(p.top - r.top) < 0.5 && Math.abs(p.left - r.left) < 0.5 && Math.abs(p.width - r.width) < 0.5 && Math.abs(p.height - r.height) < 0.5 ? p : r));
       }
@@ -903,7 +904,7 @@ function Tour({ i, setI, role, goto, onClose }: { i: number; setI: (n: number) =
   const vw = window.innerWidth, vh = window.innerHeight, small = vw < 640;
   const W = small ? vw - 24 : 340, H = ph;
   const hl = rect && st.sel
-    ? { top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: Math.min(rect.height, vh * 0.38) + 16 }
+    ? { top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: Math.min(rect.height, vh * 0.32) + 16 }
     : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
   let top: number, left: number;
   if (!rect || !st.sel) { top = (vh - H) / 2; left = (vw - W) / 2; }
