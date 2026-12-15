@@ -12,3 +12,8 @@ html.dark body {
     radial-gradient(900px 480px at 50% -10%, rgba(108,93,211,0.38) 0%, rgba(108,93,211,0) 62%),
     #070816;
 }
+
+@keyframes pinPulse { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.16); } }
+@keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .anim { animation: none !important; } }

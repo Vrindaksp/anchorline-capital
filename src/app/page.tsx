@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Bars, Card, Donut, EquityChart, InfoTip, Kpi, Progress, Skeleton, usd, pct, Empty } from "@/components/ui";
 
 type Role = "owner" | "head" | "family";
@@ -581,24 +581,77 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
   );
 }
 
-function HeroDecor() {
+function HeroDecor({ compact = false }: { compact?: boolean }) {
+  const [mx, setMx] = useState<number | null>(null);
+  const sc = compact ? 0.7 : 1;
   const pins: [number, number, number][] = [[4, 40, 30], [10, 70, 70], [17, 34, 20], [24, 56, 56], [31, 80, 24], [38, 44, 64], [46, 66, 30], [54, 38, 58], [61, 84, 22], [69, 48, 62], [76, 72, 32], [83, 40, 54], [90, 62, 26], [96, 36, 60]];
   const tiles: [number, number, number, number][] = [[4, 55, 18, 16], [26, 30, 16, 14], [48, 62, 20, 16], [68, 24, 16, 14], [80, 58, 16, 16]];
   const labels: [string, number, number][] = [["+1.21%", 9, 100], ["+0.81%", 27, 118], ["+2.36%", 76, 104], ["+0.64%", 91, 120]];
   const fade = "linear-gradient(to top, black 40%, transparent 100%)";
   return (
-    <div aria-hidden="true" className="pointer-events-none relative mx-auto h-44 max-w-7xl overflow-hidden" style={{ maskImage: fade, WebkitMaskImage: fade }}>
+    <div
+      aria-hidden="true"
+      onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMx(((e.clientX - r.left) / r.width) * 100); }}
+      onMouseLeave={() => setMx(null)}
+      className={`relative mx-auto max-w-7xl overflow-hidden ${compact ? "h-32" : "h-44"}`}
+      style={{ maskImage: fade, WebkitMaskImage: fade }}
+    >
       <div className="absolute inset-x-[-25%] bottom-[-20px] h-52 origin-bottom" style={{ transform: "perspective(520px) rotateX(62deg)", backgroundImage: "linear-gradient(rgba(108,93,211,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(108,93,211,.22) 1px, transparent 1px)", backgroundSize: "70px 70px" }}>
         {tiles.map(([l, t, w, hh], k) => <div key={k} className="absolute bg-brand/20" style={{ left: `${l}%`, top: `${t}%`, width: `${w}%`, height: `${hh}%` }} />)}
       </div>
-      {pins.map(([l, hh, b], k) => (
-        <span key={k} className="absolute w-px bg-gradient-to-b from-brand to-transparent" style={{ left: `${l}%`, bottom: b, height: hh }}>
-          <span className="absolute -left-[2px] -top-[2px] h-[5px] w-[5px] rounded-full bg-brand" />
-        </span>
-      ))}
-      {labels.map(([t, l, b]) => <span key={t} className="absolute text-xs font-semibold text-brand/40" style={{ left: `${l}%`, bottom: b }}>{t}</span>)}
+      {pins.map(([l, hh, bt], k) => {
+        const boost = mx == null ? 0 : Math.max(0, 1 - Math.abs(l - mx) / 12);
+        const val = (((k * 37) % 30) / 10 + 0.2).toFixed(1);
+        return (
+          <span key={k} className="anim absolute w-px origin-bottom bg-gradient-to-b from-brand to-transparent" style={{ animation: `pinPulse ${3 + (k % 4) * 0.5}s ease-in-out ${k * 0.25}s infinite`, left: `${l}%`, bottom: bt * sc, height: hh * sc * (1 + boost * 0.9), opacity: 0.6 + boost * 0.4, transition: "height .25s ease, opacity .25s ease" }}>
+            <span className="absolute -left-[2px] -top-[2px] rounded-full bg-brand" style={{ width: 5 + boost * 5, height: 5 + boost * 5, marginLeft: -boost * 2.5, marginTop: -boost * 2.5, boxShadow: boost > 0.3 ? "0 0 12px 3px rgba(108,93,211,.7)" : "none", transition: "all .2s" }} />
+            {boost > 0.55 && <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-brand px-1.5 py-0.5 text-[10px] font-bold text-white shadow">+{val}%</span>}
+          </span>
+        );
+      })}
+      {labels.map(([t, l, bt]) => <span key={t} className="anim absolute text-xs font-semibold text-brand/40" style={{ left: `${l}%`, bottom: bt * sc, animation: "floatY 5s ease-in-out infinite" }}>{t}</span>)}
     </div>
   );
+}
+
+function Ticker({ trades }: { trades: any[] }) {
+  const items = trades.slice(0, 12).map((t) => {
+    const sold = t.status === "CLOSED";
+    const v = sold ? n(t.pnl) : n(t.unrealized_pl);
+    return { k: t.id, sym: t.symbol, txt: sold ? `sold ${v >= 0 ? "+" : "-"}${usd(Math.abs(v))}` : t.entry_price ? `holding ${v >= 0 ? "+" : "-"}${usd(Math.abs(v))}` : "queued", up: v >= 0 };
+  });
+  if (!items.length) return null;
+  const row = items.map((i) => (
+    <span key={i.k} className="mx-5 inline-flex items-center gap-2 text-xs"><b className="text-slate-800 dark:text-white">{i.sym}</b><span className={i.up ? "text-emerald-500" : "text-rose-500"}>{i.up ? "▲" : "▼"} {i.txt}</span></span>
+  ));
+  const edge = "linear-gradient(to right, transparent, black 8%, black 92%, transparent)";
+  return (
+    <div className="mx-auto max-w-4xl overflow-hidden rounded-full border border-white/80 bg-white/70 py-2 backdrop-blur dark:border-white/10 dark:bg-white/[0.05]" style={{ maskImage: edge, WebkitMaskImage: edge }} aria-label="Latest trades">
+      <div className="anim flex w-max whitespace-nowrap hover:[animation-play-state:paused]" style={{ animation: `marquee ${Math.max(20, items.length * 4)}s linear infinite` }}>
+        <div className="flex">{row}</div><div className="flex" aria-hidden="true">{row}</div>
+      </div>
+    </div>
+  );
+}
+
+function useCountUp(target: number, ms = 900) {
+  const [v, setV] = useState(0);
+  const ref = useRef(0);
+  useEffect(() => {
+    const from = ref.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / ms);
+      const val = from + (target - from) * (1 - Math.pow(1 - p, 3));
+      ref.current = val;
+      setV(val);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
 }
 
 const shortWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -685,10 +738,15 @@ function EmailInbox({ emails }: { emails: any[] }) {
 
 function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun }: any) {
   const emails = (d?.emails || []).length;
+  const cEq = useCountUp(m.equity);
+  const cClosed = useCountUp(m.closed.length, 700);
+  const cFam = useCountUp(m.equity / 14);
+  const tilt = (e: React.MouseEvent<HTMLButtonElement>) => { const el = e.currentTarget; const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5; const y = (e.clientY - r.top) / r.height - 0.5; el.style.transform = `perspective(900px) rotateX(${-y * 7}deg) rotateY(${x * 9}deg) translateY(-4px)`; };
+  const untilt = (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.style.transform = ""; };
   const stats: Record<Role, { big: string; small: string }> = {
-    owner: { big: usd(m.equity), small: `${pct(m.ret)} since the start` },
-    head: { big: `${m.closed.length} / 20`, small: `trades completed · ${emails} emails` },
-    family: { big: usd(m.equity / 14), small: "each family's 1/14 share" },
+    owner: { big: usd(cEq), small: `${pct(m.ret)} since the start` },
+    head: { big: `${Math.round(cClosed)} / 20`, small: `trades completed · ${emails} emails` },
+    family: { big: usd(cFam), small: "each family's 1/14 share" },
   };
   const what: Record<Role, string> = {
     owner: "The big picture: how much the portfolio is worth, whether it is up or down, and what is held right now.",
@@ -710,10 +768,13 @@ function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun }:
         <p className="mx-auto mt-4 max-w-2xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">Anchorline Capital's agent manages a $100,000 practice portfolio for 14 client families. Every trade has a written reason and a news link. Choose your view to begin.</p>
       </section>
 
+      <HeroDecor compact />
+
       <main className="mx-auto max-w-6xl space-y-8 px-4 pb-4 sm:px-6">
+        <Ticker trades={d?.trades || []} />
         <div className="grid gap-5 md:grid-cols-3">
           {ROLES.map((r, i) => (
-            <button key={r.id} onClick={() => goto(r.id)} className="group flex flex-col rounded-3xl border border-white/80 bg-white/80 p-6 text-left shadow-lg shadow-brand/5 backdrop-blur transition hover:-translate-y-1 hover:shadow-xl hover:shadow-brand/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none dark:hover:border-brand/50">
+            <button key={r.id} onClick={() => goto(r.id)} onMouseMove={tilt} onMouseLeave={untilt} className="group flex flex-col rounded-3xl border border-white/80 bg-white/80 p-6 text-left shadow-lg shadow-brand/5 backdrop-blur transition-[box-shadow,border-color] duration-200 hover:shadow-xl hover:shadow-brand/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none dark:hover:border-brand/50">
               <div className="flex items-start justify-between">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand text-white shadow-lg shadow-brand/30"><Icon d={r.icon} className="h-6 w-6" /></span>
                 <span className="text-sm font-bold text-slate-300 dark:text-white/20">0{i + 1}</span>
@@ -740,7 +801,6 @@ function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun }:
         <HowItWorks open fixed setOpen={() => {}} />
       </main>
 
-      <HeroDecor />
       <p className="mx-auto max-w-2xl px-6 pb-10 text-center text-xs text-slate-400">Paper trading only: practice money at real market prices. Nothing here is real money or investment advice.</p>
     </div>
   );
