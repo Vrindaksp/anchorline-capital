@@ -93,6 +93,7 @@ export default function Page() {
   const [now, setNow] = useState<Date>(new Date());
   const [mounted, setMounted] = useState(false);
   const [intro, setIntro] = useState(true);
+  const [tour, setTour] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -203,10 +204,13 @@ export default function Page() {
   };
   const hero = HERO[role ?? "owner"];
 
+  const tourEl = <Tour role={role} goto={goto} onClose={(done: boolean) => { localStorage.setItem("anchorline-tour", "1"); setTour(false); if (done) goto(null); }} />;
+
   if (!role) return (
     <>
-      <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} onReplay={() => setIntro(true)} />
-      {intro && <Intro onDone={() => { sessionStorage.setItem("anchorline-intro", "1"); setIntro(false); }} />}
+      <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} onReplay={() => setIntro(true)} onTour={() => setTour(true)} />
+      {intro && <Intro onDone={() => { sessionStorage.setItem("anchorline-intro", "1"); setIntro(false); if (!localStorage.getItem("anchorline-tour")) setTour(true); }} />}
+      {tour && !intro && tourEl}
     </>
   );
 
@@ -215,7 +219,7 @@ export default function Page() {
       <div className="sticky top-0 z-30 bg-[#F4F1FF]/70 px-3 pb-3 pt-3 backdrop-blur-md dark:bg-[#070816]/70 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <button onClick={() => goto(null)} title="Back to the start page" className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></button>
-          <nav role="tablist" aria-label="Choose your view" className="order-3 flex w-full gap-1 rounded-full border border-white/80 bg-white/80 p-1 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none sm:order-none sm:w-auto">
+          <nav data-tour="nav" role="tablist" aria-label="Choose your view" className="order-3 flex w-full gap-1 rounded-full border border-white/80 bg-white/80 p-1 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none sm:order-none sm:w-auto">
             <button onClick={() => goto(null)} title="Back to the start page" aria-label="Home" className="rounded-full px-3 py-2 text-sm text-slate-500 hover:text-brand">⌂</button>
             {ROLES.map((r) => (
               <button key={r.id} role="tab" aria-selected={role === r.id} onClick={() => goto(r.id)} title={r.sub}
@@ -223,8 +227,9 @@ export default function Page() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <button onClick={() => setTour(true)} aria-label="Take the tour" title="Take the tour" className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-sm font-bold text-brand shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">?</button>
             <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-base shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">{dark ? "☀" : "☾"}</button>
-            <button onClick={() => setConfirmRun(true)} disabled={running} className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/40 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
+            <button data-tour="run" onClick={() => setConfirmRun(true)} disabled={running} className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/40 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
               {running ? "Working…" : "▶ Run Now"}
             </button>
           </div>
@@ -269,6 +274,8 @@ export default function Page() {
         </main>
         <p className="mx-auto max-w-2xl px-6 pb-10 text-center text-xs text-slate-400">Paper trading only: practice money at real market prices. Nothing here is real money or investment advice.</p>
       </div>
+
+      {tour && tourEl}
 
       {confirmRun && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="run-title">
@@ -341,7 +348,7 @@ function Owner({ m }: { m: any }) {
         </p>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div data-tour="kpis" className="grid gap-4 sm:grid-cols-3">
         <Kpi label="Portfolio value" hint="Cash plus the current value of every stock held, in practice dollars. The portfolio started at $100,000." value={usd(m.equity)} sub={`${usd(gain)} since start`} trend={gain} data={m.eqSeries} color="#6C5DD3" />
         <Kpi label="Total return" hint="How much the portfolio has grown or shrunk since the start, as a percentage." value={pct(m.ret)} sub={`${m.closed.length} finished trades`} trend={m.ret} data={m.eqSeries.map((v: number) => ((v - START_EQUITY) / START_EQUITY) * 100)} color={m.ret >= 0 ? "#2FCB8E" : "#EA3E50"} />
         <Kpi label="Trades that made money" hint="Of the trades that have been bought AND sold, the share that ended in profit." value={m.closed.length ? `${m.winRate.toFixed(0)}%` : "—"} sub={m.closed.length ? `${m.wins} of ${m.closed.length}` : "No finished trades yet"} trend={m.closed.length ? m.winRate - 50 : undefined} data={m.winSeries} color="#FF754C" />
@@ -743,7 +750,7 @@ function EmailInbox({ emails }: { emails: any[] }) {
   );
 }
 
-function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun, onReplay }: any) {
+function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun, onReplay, onTour }: any) {
   const emails = (d?.emails || []).length;
   const cEq = useCountUp(m.equity);
   const cClosed = useCountUp(m.closed.length, 700);
@@ -765,7 +772,10 @@ function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun, o
       <div className="px-3 pt-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <div className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
-          <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-base shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">{dark ? "☀" : "☾"}</button>
+          <div className="flex items-center gap-2">
+            <button onClick={onTour} className="rounded-full border border-white/80 bg-white/80 px-4 py-2 text-xs font-semibold text-brand shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">? Take the tour</button>
+            <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-base shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">{dark ? "☀" : "☾"}</button>
+          </div>
         </div>
       </div>
 
@@ -779,7 +789,7 @@ function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun, o
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 pb-4 sm:px-6">
         <Ticker trades={d?.trades || []} />
-        <div className="grid gap-5 md:grid-cols-3">
+        <div data-tour="cards" className="grid gap-5 md:grid-cols-3">
           {ROLES.map((r, i) => (
             <button key={r.id} onClick={() => goto(r.id)} onMouseMove={tilt} onMouseLeave={untilt} className="group flex flex-col rounded-3xl border border-white/80 bg-white/80 p-6 text-left shadow-lg shadow-brand/5 backdrop-blur transition-[box-shadow,border-color] duration-200 hover:shadow-xl hover:shadow-brand/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none dark:hover:border-brand/50">
               <div className="flex items-start justify-between">
@@ -838,6 +848,70 @@ function Intro({ onDone }: { onDone: () => void }) {
         <div className="mt-6 text-xs text-slate-400" style={{ animation: "introFade .8s ease-out 2.3s both" }}>An AI that trades the news</div>
       </div>
       <div className="absolute bottom-6 text-[11px] text-slate-500">Click anywhere to skip</div>
+    </div>
+  );
+}
+
+const TOUR: { role: Role | null; sel?: string; t: string; b: string }[] = [
+  { role: null, t: "Welcome to Anchorline Capital", b: "A one-minute tour. We'll visit each view so you know where everything is. Press Next, or Skip any time." },
+  { role: null, sel: '[data-tour="cards"]', t: "Pick your view", b: "Three views, one per person: the owner, the investment head and the client families. Click a card to open it." },
+  { role: "owner", sel: '[data-tour="kpis"]', t: "Owner view: the big picture", b: "Portfolio value, total return and how many trades made money. Hover any ⓘ for a plain-English explanation." },
+  { role: "owner", sel: '[data-tour="nav"]', t: "Switch views any time", b: "These tabs jump between the three views. The ⌂ icon takes you back to the start page." },
+  { role: "owner", sel: '[data-tour="run"]', t: "Run the agent by hand", b: "The agent already runs twice every US trading day. This button runs it right now, after asking you to confirm." },
+  { role: "head", sel: "#emails", t: "Karthik: emails", b: "Instructions from Karthik and the daily reports sent back. Click an email to read it and see how the system understood it." },
+  { role: "head", sel: "#trades", t: "Every trade, with its reason", b: "One line per trade. Click Why? to see the news, the AI's reason and why it was sold." },
+  { role: "family", sel: "#fam", t: "Client families", b: "Choose one of the 14 families to see its own 1/14 share: value, profit and holdings." },
+  { role: null, t: "You're all set", b: "Replay this tour any time with the ? button or 'Take the tour' on the start page." },
+];
+
+function Tour({ role, goto, onClose }: { role: Role | null; goto: (r: Role | null) => void; onClose: (done: boolean) => void }) {
+  const [i, setI] = useState(0);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const st = TOUR[i];
+  const last = i === TOUR.length - 1;
+  useEffect(() => { if (role !== st.role) goto(st.role); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setRect(null);
+    if (!st.sel) return;
+    let stop = false, tries = 0;
+    const find = () => {
+      const el = document.querySelector(st.sel!) as HTMLElement | null;
+      if (el) { el.scrollIntoView({ block: "center" }); setTimeout(() => { if (!stop) setRect(el.getBoundingClientRect()); }, 350); }
+      else if (tries++ < 25 && !stop) setTimeout(find, 150);
+    };
+    const t = setTimeout(find, 300);
+    const upd = () => { const el = document.querySelector(st.sel!); if (el) setRect(el.getBoundingClientRect()); };
+    window.addEventListener("resize", upd);
+    window.addEventListener("scroll", upd, true);
+    return () => { stop = true; clearTimeout(t); window.removeEventListener("resize", upd); window.removeEventListener("scroll", upd, true); };
+  }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vw = typeof window === "undefined" ? 1200 : window.innerWidth, vh = typeof window === "undefined" ? 800 : window.innerHeight;
+  const small = vw < 640;
+  let pos: React.CSSProperties;
+  if (!st.sel || !rect) pos = { left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
+  else if (small) pos = { left: 12, right: 12, bottom: 12 };
+  else {
+    let top = rect.bottom + 16;
+    if (top + 190 > vh) top = Math.max(12, rect.top - 16 - 190);
+    pos = { top, left: Math.min(Math.max(12, rect.left + rect.width / 2 - 170), vw - 352) };
+  }
+  return (
+    <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-label="Guided tour">
+      {st.sel && rect ? (
+        <div className="pointer-events-none fixed rounded-3xl ring-2 ring-brand" style={{ top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: rect.height + 16, boxShadow: "0 0 0 9999px rgba(7,8,22,.68)", transition: "all .3s ease" }} />
+      ) : <div className="absolute inset-0 bg-[#070816]/70" />}
+      <div className="fixed w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl dark:bg-[#1B1E3A] dark:text-slate-100" style={pos}>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-brand">Step {i + 1} of {TOUR.length}</div>
+        <h2 className="mt-1 text-base font-bold">{st.t}</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{st.b}</p>
+        <div className="mt-4 flex items-center justify-between">
+          <button onClick={() => onClose(false)} className="text-xs font-semibold text-slate-400 hover:text-slate-600">Skip</button>
+          <div className="flex gap-2">
+            {i > 0 && <button onClick={() => setI(i - 1)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-500/10">Back</button>}
+            <button onClick={() => (last ? onClose(true) : setI(i + 1))} className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-brand/30">{last ? "Done" : "Next"}</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
