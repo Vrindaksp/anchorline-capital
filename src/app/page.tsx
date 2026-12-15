@@ -587,7 +587,7 @@ function parseAction(e: any): { summary?: string; changes: { key: string; value:
   try {
     if (e.direction === "INBOUND") {
       const p = JSON.parse(e.parsed_action || "{}");
-      return { summary: p.summary, changes: (p.updated_rules || []).map((u: any) => ({ key: u.rule_key, value: String(u.rule_value) })) };
+      return { summary: p.summary, changes: (p.updated_rules || []).map((u: any) => ({ key: u.key ?? u.rule_key, value: String(u.value ?? u.rule_value ?? "") })) };
     }
     const mm = /(\d+) opened, (\d+) closed/.exec(e.parsed_action || "");
     return { changes: [], counts: mm ? { bought: Number(mm[1]), sold: Number(mm[2]) } : undefined };
