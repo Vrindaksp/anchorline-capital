@@ -72,7 +72,7 @@ export function EquityChart({ data }: { data: { date: string; equity: number }[]
           <CartesianGrid strokeDasharray="3 3" stroke="#8884" vertical={false} />
           <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} tickLine={false} axisLine={false} />
           <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "#94a3b8" }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => "$" + Math.round(Number(v)).toLocaleString()} />
-          <Tooltip formatter={(v) => usd(Number(v))} contentStyle={{ borderRadius: 12, border: "none" }} />
+          <Tooltip formatter={(v) => usd(Number(v))} contentStyle={{ borderRadius: 12, border: "none", background: "#1B1E3A", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" }} labelStyle={{ color: "#cbd5e1", fontWeight: 600 }} itemStyle={{ color: "#fff" }} />
           <Area type="monotone" dataKey="equity" stroke="#6C5DD3" strokeWidth={2.5} fill="url(#eq)" />
         </AreaChart>
       </ResponsiveContainer>
@@ -92,7 +92,7 @@ export function Donut({ data, center }: { data: { name: string; value: number }[
             <Pie data={clean} dataKey="value" nameKey="name" innerRadius={58} outerRadius={82} paddingAngle={2} stroke="none">
               {clean.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
             </Pie>
-            <Tooltip formatter={(v) => usd(Number(v))} contentStyle={{ borderRadius: 12, border: "none" }} />
+            <Tooltip formatter={(v) => usd(Number(v))} contentStyle={{ borderRadius: 12, border: "none", background: "#1B1E3A", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" }} labelStyle={{ color: "#cbd5e1", fontWeight: 600 }} itemStyle={{ color: "#fff" }} />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -121,7 +121,7 @@ export function Bars({ data, dataKey, xKey, fmt, color = "#6C5DD3" }: { data: an
           <CartesianGrid strokeDasharray="3 3" stroke="#8884" vertical={false} />
           <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "#94a3b8" }} tickLine={false} axisLine={false} />
           <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => (fmt ? fmt(Number(v)) : String(v))} />
-          <Tooltip formatter={(v) => (fmt ? fmt(Number(v)) : String(v))} contentStyle={{ borderRadius: 12, border: "none" }} />
+          <Tooltip formatter={(v) => (fmt ? fmt(Number(v)) : String(v))} contentStyle={{ borderRadius: 12, border: "none", background: "#1B1E3A", color: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.25)" }} labelStyle={{ color: "#cbd5e1", fontWeight: 600 }} itemStyle={{ color: "#fff" }} />
           <Bar dataKey={dataKey} radius={[6, 6, 0, 0]}>
             {data.map((d, i) => <Cell key={i} fill={dataKey === "pnl" && d.pnl < 0 ? "#EA3E50" : color} />)}
           </Bar>
