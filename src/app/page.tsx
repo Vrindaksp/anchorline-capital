@@ -823,7 +823,7 @@ function Intro({ onDone }: { onDone: () => void }) {
   const skip = () => { setLeaving(true); setTimeout(onDone, 450); };
   const word = "ANCHORLINE".split("");
   return (
-    <div role="presentation" onClick={skip} onKeyDown={skip} className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#070816] text-white transition-all duration-500 ease-out" style={{ opacity: leaving ? 0 : 1, transform: leaving ? "scale(1.08)" : "none", background: "radial-gradient(700px 420px at 50% 45%, rgba(108,93,211,0.35), rgba(7,8,22,1) 70%)" }}>
+    <div role="presentation" onClick={skip} onKeyDown={skip} className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#070816] text-white transition-all duration-500 ease-out" style={{ opacity: leaving ? 0 : 1, transform: leaving ? "scale(1.08)" : "none", backgroundColor: "#070816", backgroundImage: "radial-gradient(700px 420px at 50% 45%, rgba(108,93,211,0.35), rgba(108,93,211,0) 70%)" }}>
       <div className="relative flex flex-col items-center">
         <div className="w-px origin-top bg-gradient-to-b from-transparent via-[#8E80F0] to-[#8E80F0]" style={{ height: 130, animation: "introLine .8s cubic-bezier(.3,.7,.2,1) both" }} />
         <div className="relative -mt-[5px]">
