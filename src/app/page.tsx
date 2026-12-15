@@ -615,8 +615,8 @@ function EmailInbox({ emails }: { emails: any[] }) {
                   <button onClick={() => setSel(e.id)} aria-current={on} className={`flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition ${on ? "bg-brand/10 ring-1 ring-brand/30" : "hover:bg-slate-500/10"}`}>
                     <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${inb ? "bg-brand text-white" : "bg-slate-500/15 text-slate-500"}`}>{inb ? "↓" : "↑"}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-semibold">{e.subject}</span><span className="shrink-0 text-[11px] text-slate-400">{shortWhen(e.created_at)}</span></span>
-                      <span className="block truncate text-xs text-slate-500">{inb ? "From Karthik" : "Sent by the system"} · {String(e.body).replace(/\s+/g, " ").slice(0, 70)}</span>
+                      <span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-semibold">{inb ? e.subject : String(e.subject).replace(/^Anchorline Pilot Daily Report — /, "Daily report · ").replace(/^Daily report · (\d{4})-(\d{2})-(\d{2})/, (_m: string, y: string, mo: string, d: string) => `Daily report · ${d}/${mo}`)}</span><span className="shrink-0 text-[11px] text-slate-400">{shortWhen(e.created_at)}</span></span>
+                      <span className="block truncate text-xs text-slate-500">{inb ? "From Karthik · " + String(e.body).replace(/\s+/g, " ").slice(0, 60) : (/Equity: (\$[\d,.]+)/.exec(e.body)?.[0] ?? "Sent by the system") + (/(\d+) bought, (\d+) sold/.exec(e.subject) ? " · " + /(\d+) bought, (\d+) sold/.exec(e.subject)![0] : "")}</span>
                     </span>
                   </button>
                 </li>
