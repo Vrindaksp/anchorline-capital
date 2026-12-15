@@ -1,4 +1,14 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { min-height: 100vh; background-attachment: fixed; }
+html:not(.dark) body {
+  background:
+    radial-gradient(1100px 520px at 50% -8%, #DCD3FF 0%, rgba(220,211,255,0) 65%),
+    linear-gradient(180deg, #F6F3FF 0%, #ECE8FB 55%, #F8F6FF 100%);
+}
+html.dark body {
+  background:
+    radial-gradient(900px 480px at 50% -10%, rgba(108,93,211,0.38) 0%, rgba(108,93,211,0) 62%),
+    #070816;
+}

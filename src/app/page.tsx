@@ -178,60 +178,53 @@ export default function Page() {
   const isOpen = marketOpenNow(now);
   const nextRun = nextRunAfter(now);
 
+  const HERO: Record<Role, [string, string, string]> = {
+    owner: ["Your portfolio, run by an ", "AI analyst", "A $100,000 practice portfolio, traded on its own from the day's news. Simple numbers, no jargon."],
+    head: ["Every trade, ", "explained", "See each trade with its news reason, the rules in force, Karthik's emails, and what the AI costs per day."],
+    family: ["Your family's share, ", "at a glance", "Each of the 14 families owns exactly 1/14 of the portfolio. See its value, profit and holdings."],
+  };
+  const hero = HERO[role];
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-lbg text-slate-800 dark:bg-dbg dark:text-slate-100">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col bg-white p-5 dark:bg-[#1A1F36] md:flex">
-        <div className="text-lg font-extrabold tracking-tight text-brand">ANCHORLINE<span className="block text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Choose your view</p>
-        <nav className="mt-2 space-y-1">
-          {ROLES.map((r) => (
-            <button key={r.id} onClick={() => setRole(r.id)} aria-current={role === r.id}
-              className={`flex w-full flex-col rounded-xl px-4 py-2.5 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${role === r.id ? "bg-brand text-white shadow-lg shadow-brand/30" : "text-slate-500 hover:bg-slate-500/10 dark:text-slate-300"}`}>
-              <span className="flex items-center gap-2 font-semibold"><Icon d={r.icon} />{r.name}</span>
-              <span className={`pl-6 text-xs ${role === r.id ? "text-white/80" : "text-slate-400"}`}>{r.sub}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="mb-3 mt-auto rounded-xl bg-brand/10 p-3 text-xs text-brand">
-          <div className="font-semibold">Paper trading only</div>
-          <div className="mt-0.5 text-slate-500 dark:text-slate-300">Practice money at real market prices. Nothing here is real money or investment advice.</div>
-        </div>
-        <div className="flex items-center justify-between rounded-xl bg-slate-500/10 px-3 py-2 text-sm">
-          <span className="text-slate-500 dark:text-slate-300">{dark ? "Dark mode" : "Light mode"}</span>
-          <button aria-label="Toggle dark or light mode" onClick={() => setDark(!dark)} className={`relative h-6 w-11 rounded-full transition ${dark ? "bg-brand" : "bg-slate-300"}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${dark ? "left-5" : "left-0.5"}`} />
-          </button>
-        </div>
-      </aside>
-
-      <div className="md:ml-60">
-        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-lbg/90 px-4 py-4 backdrop-blur dark:bg-dbg/90 sm:px-6">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">{role === "owner" ? "Portfolio Overview" : role === "head" ? "Investment Head Console" : "Client Family Portal"}</h1>
-            <p className="max-w-xl text-xs text-slate-500">{cur.blurb}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {role === "head" && (
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a stock (e.g. AAPL)" aria-label="Find a stock in the trade table" className="w-44 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-sm outline-none focus:border-brand dark:border-white/5 dark:bg-dcard" />
-            )}
-            <button onClick={load} title="Reload the latest numbers" className="rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs text-slate-500 dark:border-white/5 dark:bg-dcard dark:text-slate-300">↻ Updated {mounted && updated ? updated.toLocaleTimeString() : "…"}</button>
-            <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" className="rounded-xl bg-white px-3 py-2 text-sm shadow-sm dark:bg-dcard md:hidden">{dark ? "☀" : "☾"}</button>
-            <button onClick={() => setConfirmRun(true)} disabled={running} className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-brand/30 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
-              {running ? "Agent is working…" : "▶ Run Cycle Now"}
-            </button>
-          </div>
-        </header>
-
-        <main className="space-y-5 px-4 pb-12 sm:px-6">
-          {/* view switcher: always visible, including on phones */}
-          <div role="tablist" aria-label="Choose your view" className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200/70 bg-white p-1 dark:border-white/5 dark:bg-dcard md:hidden">
+    <div className="min-h-screen overflow-x-clip text-slate-800 dark:text-slate-100">
+      <div className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+          <div className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
+          <nav role="tablist" aria-label="Choose your view" className="order-3 flex w-full gap-1 rounded-full border border-white/80 bg-white/80 p-1 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none sm:order-none sm:w-auto">
             {ROLES.map((r) => (
-              <button key={r.id} role="tab" aria-selected={role === r.id} onClick={() => setRole(r.id)} className={`flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold ${role === r.id ? "bg-brand text-white" : "text-slate-500"}`}>{r.name}</button>
+              <button key={r.id} role="tab" aria-selected={role === r.id} onClick={() => setRole(r.id)} title={r.sub}
+                className={`flex-1 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex-none ${role === r.id ? "bg-brand text-white shadow-md shadow-brand/30" : "text-slate-600 hover:text-brand dark:text-slate-300"}`}>{r.name}</button>
             ))}
+          </nav>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-base shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">{dark ? "☀" : "☾"}</button>
+            <button onClick={() => setConfirmRun(true)} disabled={running} className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/40 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
+              {running ? "Working…" : "▶ Run Now"}
+            </button>
           </div>
+        </div>
+      </div>
 
+      <div>
+        <section className="mx-auto max-w-4xl px-4 pb-8 pt-10 text-center sm:pt-14">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm dark:bg-white/10 dark:text-slate-200"><span className="h-2 w-2 rounded-full bg-brand" />AI-run paper trading pilot</span>
+          <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-6xl">{hero[0]}<span className="text-brand">{hero[1]}</span></h1>
+          <p className="mx-auto mt-4 max-w-xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">{hero[2]}</p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+            <div className="flex items-center gap-3 rounded-2xl bg-white/80 px-4 py-2 shadow-sm dark:bg-white/[0.06]">
+              <span className="text-3xl font-bold text-slate-900 dark:text-white">{m.closed.length}<span className="text-base font-semibold text-slate-400"> / 20</span></span>
+              <span className="text-left text-xs leading-tight text-slate-500">completed trades<br />toward the goal</span>
+            </div>
+            {role === "head" && (
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a stock (e.g. AAPL)" aria-label="Find a stock in the trade table" className="w-48 rounded-full border border-white/80 bg-white/80 px-4 py-2.5 text-sm outline-none focus:border-brand dark:border-white/10 dark:bg-white/[0.06]" />
+            )}
+            <button onClick={load} title="Reload the latest numbers" className="rounded-full border border-white/80 bg-white/60 px-4 py-2.5 text-xs text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">↻ Updated {mounted && updated ? updated.toLocaleTimeString() : "…"}</button>
+          </div>
+        </section>
+
+        <main className="mx-auto max-w-7xl space-y-5 px-4 pb-8 sm:px-6">
           {/* live status strip */}
-          {mounted && <div className="flex flex-wrap gap-2 text-xs">
+          {mounted && <div className="flex flex-wrap justify-center gap-2 text-xs">
             <Chip dot={isOpen ? "bg-emerald-500" : "bg-slate-400"} label={isOpen ? "US market is open" : "US market is closed"} tip="The US stock market is open Mon–Fri, 8:00 pm to 2:30 am Indian time. Orders placed while it is closed wait for the next open." />
             <Chip dot="bg-sky-400" label={`Agent last ran ${ago(lastRun)} · next run ${fmtWhen(nextRun)}`} tip="The AI agent wakes up automatically twice every US trading day (times shown in your local time). It reads the news, decides, trades and emails Karthik a short report. The committee test window is 14–18 Dec 2026." />
           </div>}
@@ -245,6 +238,7 @@ export default function Page() {
 
           {!data ? <Skeleton /> : role === "owner" ? <Owner m={m} /> : role === "head" ? <Head m={m} d={data} query={query} /> : <Family m={m} family={family} setFamily={setFamily} />}
         </main>
+        <p className="mx-auto max-w-2xl px-6 pb-10 text-center text-xs text-slate-400">Paper trading only: practice money at real market prices. Nothing here is real money or investment advice.</p>
       </div>
 
       {confirmRun && (

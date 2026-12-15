@@ -6,9 +6,9 @@ const config: Config = {
     extend: {
       colors: {
         brand: "#6C5DD3",
-        dbg: "#15192B",
-        dcard: "#1E233A",
-        lbg: "#F5F6FA",
+        dbg: "#070816",
+        dcard: "#12142B",
+        lbg: "#F4F1FF",
       },
     },
   },
