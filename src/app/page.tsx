@@ -868,43 +868,69 @@ const TOUR: { role: Role | null; sel?: string; t: string; b: string }[] = [
 
 function Tour({ i, setI, role, goto, onClose }: { i: number; setI: (n: number) => void; role: Role | null; goto: (r: Role | null) => void; onClose: (done: boolean) => void }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [glide, setGlide] = useState(true);
+  const [ph, setPh] = useState(190);
+  const box = useRef<HTMLDivElement>(null);
   const st = TOUR[i];
   const last = i === TOUR.length - 1;
   useEffect(() => { if (role !== st.role) goto(st.role); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    setRect(null);
-    if (!st.sel) return;
-    let stop = false, tries = 0;
-    const find = () => {
-      const el = document.querySelector(st.sel!) as HTMLElement | null;
-      if (el) { el.scrollIntoView({ block: "center" }); setTimeout(() => { if (!stop) setRect(el.getBoundingClientRect()); }, 350); }
-      else if (tries++ < 25 && !stop) setTimeout(find, 150);
+    setGlide(true);
+    const g = setTimeout(() => setGlide(false), 800);
+    if (box.current) setPh(box.current.offsetHeight);
+    if (!st.sel) { setRect(null); return () => clearTimeout(g); }
+    let raf = 0, stop = false, scrolled = false, el: HTMLElement | null = null;
+    const loop = () => {
+      if (stop) return;
+      if (!el) el = document.querySelector(st.sel!) as HTMLElement | null;
+      if (el) {
+        const r = el.getBoundingClientRect();
+        const vh = window.innerHeight;
+        if (!scrolled) {
+          scrolled = true;
+          const h = Math.min(r.height, vh * 0.38);
+          window.scrollTo({ top: window.scrollY + r.top - (vh - h) / 2 + (r.height > vh * 0.55 ? vh * 0.12 : 0), behavior: "smooth" });
+        }
+        setRect((p) => (p && Math.abs(p.top - r.top) < 0.5 && Math.abs(p.left - r.left) < 0.5 && Math.abs(p.width - r.width) < 0.5 && Math.abs(p.height - r.height) < 0.5 ? p : r));
+      }
+      raf = requestAnimationFrame(loop);
     };
-    const t = setTimeout(find, 300);
-    const upd = () => { const el = document.querySelector(st.sel!); if (el) setRect(el.getBoundingClientRect()); };
-    window.addEventListener("resize", upd);
-    window.addEventListener("scroll", upd, true);
-    return () => { stop = true; clearTimeout(t); window.removeEventListener("resize", upd); window.removeEventListener("scroll", upd, true); };
+    const t = setTimeout(() => { raf = requestAnimationFrame(loop); }, 350);
+    return () => { stop = true; clearTimeout(t); clearTimeout(g); cancelAnimationFrame(raf); };
   }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vw = typeof window === "undefined" ? 1200 : window.innerWidth, vh = typeof window === "undefined" ? 800 : window.innerHeight;
-  const small = vw < 640;
-  let pos: React.CSSProperties;
-  if (!st.sel || !rect) pos = { left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
-  else if (small) pos = { left: 12, right: 12, bottom: 12 };
+  useEffect(() => { if (box.current) setPh(box.current.offsetHeight); });
+
+  const vw = window.innerWidth, vh = window.innerHeight, small = vw < 640;
+  const W = small ? vw - 24 : 340, H = ph;
+  const hl = rect && st.sel
+    ? { top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: Math.min(rect.height, vh * 0.38) + 16 }
+    : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
+  let top: number, left: number;
+  if (!rect || !st.sel) { top = (vh - H) / 2; left = (vw - W) / 2; }
   else {
-    let top = rect.bottom + 16;
-    if (top + 190 > vh) top = Math.max(12, rect.top - 16 - 190);
-    pos = { top, left: Math.min(Math.max(12, rect.left + rect.width / 2 - 170), vw - 352) };
+    const cx = hl.left + hl.width / 2;
+    const clampL = (x: number) => Math.min(Math.max(12, x), vw - W - 12);
+    const fits = (t: number, l: number) => t >= 12 && l >= 12 && t + H <= vh - 12 && l + W <= vw - 12;
+    const cand: [number, number][] = [[hl.top + hl.height + 14, clampL(cx - W / 2)], [hl.top - 14 - H, clampL(cx - W / 2)]];
+    if (!small) {
+      const mid = Math.min(Math.max(12, hl.top + hl.height / 2 - H / 2), vh - H - 12);
+      cand.push([mid, hl.left + hl.width + 14], [mid, hl.left - 14 - W]);
+    }
+    const pick = cand.find(([t, l]) => fits(t, l));
+    if (pick) [top, left] = pick;
+    else { top = vh - (hl.top + hl.height) >= hl.top ? vh - H - 12 : 12; left = clampL(cx - W / 2); }
   }
+  const ease = "cubic-bezier(.4,0,.2,1)";
   return (
     <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-label="Guided tour">
-      {st.sel && rect ? (
-        <div className="pointer-events-none fixed rounded-3xl ring-2 ring-brand" style={{ top: rect.top - 8, left: rect.left - 8, width: rect.width + 16, height: rect.height + 16, boxShadow: "0 0 0 9999px rgba(7,8,22,.68)", transition: "all .3s ease" }} />
-      ) : <div className="absolute inset-0 bg-[#070816]/70" />}
-      <div className="fixed w-[340px] max-w-[calc(100vw-24px)] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl dark:bg-[#1B1E3A] dark:text-slate-100" style={pos}>
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-brand">Step {i + 1} of {TOUR.length}</div>
-        <h2 className="mt-1 text-base font-bold">{st.t}</h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{st.b}</p>
+      <div className="absolute inset-0" />
+      <div className="pointer-events-none fixed rounded-3xl" style={{ top: hl.top, left: hl.left, width: hl.width, height: hl.height, boxShadow: "0 0 0 9999px rgba(7,8,22,.66)", border: rect && st.sel ? "2px solid #6C5DD3" : "2px solid transparent", transition: glide ? `all .5s ${ease}` : "none" }} />
+      <div ref={box} className="fixed rounded-2xl bg-white p-5 text-slate-800 shadow-2xl dark:bg-[#1B1E3A] dark:text-slate-100" style={{ top, left, width: W, transition: `top .5s ${ease}, left .5s ${ease}` }}>
+        <div key={i} style={{ animation: "introFade .35s ease-out both" }}>
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-brand">Step {i + 1} of {TOUR.length}</div>
+          <h2 className="mt-1 text-base font-bold">{st.t}</h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{st.b}</p>
+        </div>
         <div className="mt-4 flex items-center justify-between">
           <button onClick={() => onClose(false)} className="text-xs font-semibold text-slate-400 hover:text-slate-600">Skip</button>
           <div className="flex gap-2">
