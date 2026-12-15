@@ -8,7 +8,7 @@ export const PALETTE = ["#6C5DD3", "#FF754C", "#3FD5E6", "#EA3E50", "#4F8BFF", "
 
 export function Card({ title, desc, id, children, className = "", right }: { title?: string; desc?: string; id?: string; children: React.ReactNode; className?: string; right?: React.ReactNode }) {
   return (
-    <div id={id} className={`scroll-mt-28 rounded-3xl border border-white/80 bg-white/80 p-5 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none ${className}`}>
+    <div id={id} className={`min-w-0 scroll-mt-28 rounded-3xl border border-white/80 bg-white/80 p-5 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none ${className}`}>
       {(title || right) && (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
