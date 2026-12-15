@@ -6,9 +6,11 @@ type Role = "owner" | "head" | "family";
 const ROLES: { id: Role; name: string; sub: string; blurb: string; icon: string }[] = [
   { id: "owner", name: "Mr. Anand", sub: "Owner View", blurb: "How is the whole portfolio doing? Simple numbers, no jargon.", icon: "M3 12l9-9 9 9M5 10v10h14V10" },
   { id: "head", name: "Karthik", sub: "Investment Head", blurb: "Every trade and the reason behind it, the rules in force, and what the AI costs each day.", icon: "M4 19V5m0 14h16M8 15l3-4 3 3 5-7" },
-  { id: "family", name: "Client Family", sub: "Family Portal", blurb: "Your family's own 1/14 share of the portfolio: its value, profit and holdings.", icon: "M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2m18 0v-2a4 4 0 00-3-3.9M16 4a4 4 0 010 7.8M10 11a4 4 0 100-8 4 4 0 000 8z" },
+  { id: "family", name: "Client Family", sub: "Family Portal", blurb: "Your family's own stake in the portfolio: its value, profit and holdings.", icon: "M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2m18 0v-2a4 4 0 00-3-3.9M16 4a4 4 0 010 7.8M10 11a4 4 0 100-8 4 4 0 000 8z" },
 ];
 const START_EQUITY = 100000;
+// Example stakes of the 14 families in the pooled portfolio (the brief gives no real ones). Sum = 100%.
+const FAMILY_SHARES = [0.12, 0.10, 0.09, 0.09, 0.08, 0.08, 0.07, 0.07, 0.06, 0.06, 0.06, 0.05, 0.04, 0.03];
 const n = (v: any) => (v == null ? 0 : Number(v));
 
 function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
@@ -202,7 +204,7 @@ export default function Page() {
   const HERO: Record<Role, [string, string, string]> = {
     owner: ["Your portfolio, run by an ", "AI analyst", "A $100,000 practice portfolio, traded on its own from the day's news. Simple numbers, no jargon."],
     head: ["Every trade, ", "explained", "See each trade with its news reason, the rules in force, Karthik's emails, and what the AI costs per day."],
-    family: ["Your family's share, ", "at a glance", "Each of the 14 families owns exactly 1/14 of the portfolio. See its value, profit and holdings."],
+    family: ["Your family's share, ", "at a glance", "The 14 families each hold their own stake in the portfolio. Pick yours to see its value, profit and holdings."],
   };
   const hero = HERO[role ?? "owner"];
 
@@ -547,7 +549,7 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
 }
 
 function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (n: number) => void }) {
-  const share = 1 / 14;
+  const share = FAMILY_SHARES[family - 1] ?? 1 / 14;
   const holdings = m.positions.map((p: any) => ({ name: p.symbol, value: p.market_value * share, pl: p.unrealized_pl * share, qty: p.qty * share }));
   const fEquity = m.equity * share;
   const fCash = m.cash * share;
@@ -561,7 +563,8 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
           <select id="fam" value={family} onChange={(e) => setFamily(Number(e.target.value))} className="rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-brand dark:border-white/5 dark:bg-[#252B47]">
             {Array.from({ length: 14 }, (_, i) => <option key={i + 1} value={i + 1}>Family {String(i + 1).padStart(2, "0")}</option>)}
           </select>
-          <InfoTip text="The portfolio is shared equally by the 14 client families. Each family owns exactly 1/14 of everything shown, so every number here is the whole portfolio divided by 14." />
+          <InfoTip text="The 14 families hold different stakes in the same pooled portfolio (from 3% to 12%). The brief does not give the real stakes, so these are example values. Every number here is the whole portfolio times this family's stake." />
+          <span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">Stake {(share * 100).toFixed(0)}% · example value</span>
         </div>
         <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
           {label}'s share is worth <b>{usd(fEquity)}</b>, which is {net >= 0 ? "up" : "down"} <b>{usd(Math.abs(net))}</b> ({pct(m.ret)}) since the start of the pilot.
@@ -569,14 +572,14 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label={`${label} value`} hint="Your family's 1/14 share of the portfolio, in practice dollars." value={usd(fEquity)} sub={`started at ${usd(START_EQUITY * share)}`} data={m.eqSeries.map((v: number) => v * share)} color="#6C5DD3" />
+        <Kpi label={`${label} value`} hint="Your family's stake in the portfolio, in practice dollars." value={usd(fEquity)} sub={`started at ${usd(START_EQUITY * share)}`} data={m.eqSeries.map((v: number) => v * share)} color="#6C5DD3" />
         <Kpi label="Profit / loss" hint="How much your family's share has gained or lost since the start." value={usd(net)} sub={pct(m.ret)} trend={net} data={m.eqSeries.map((v: number) => (v - START_EQUITY) * share)} color={net >= 0 ? "#2FCB8E" : "#EA3E50"} />
         <Kpi label="Cash share" hint="The part of your family's share not invested right now." value={usd(fCash)} data={m.cashSeries.map((v: number) => v * share)} color="#3FD5E6" />
         <Kpi label="Locked-in profit" hint="Profit or loss from trades that have been bought and sold." value={usd(m.realized * share)} sub={`${m.closed.length} finished trades`} trend={m.closed.length ? m.realized : undefined} data={m.cumPnl.map((v: number) => v * share)} color="#FF754C" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="What your family owns" desc="Your 1/14 share of every stock held." className="xl:col-span-2">
+        <Card title="What your family owns" desc="Your stake in every stock held." className="xl:col-span-2">
           {holdings.length === 0 ? <Empty text="Your family's money is fully in cash right now. The agent invests when it finds a strong news reason." /> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[380px] text-sm">
@@ -756,13 +759,12 @@ function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun, o
   const emails = (d?.emails || []).length;
   const cEq = useCountUp(m.equity);
   const cClosed = useCountUp(m.closed.length, 700);
-  const cFam = useCountUp(m.equity / 14);
   const tilt = (e: React.MouseEvent<HTMLButtonElement>) => { const el = e.currentTarget; const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5; const y = (e.clientY - r.top) / r.height - 0.5; el.style.transform = `perspective(900px) rotateX(${-y * 7}deg) rotateY(${x * 9}deg) translateY(-4px)`; };
   const untilt = (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.style.transform = ""; };
   const stats: Record<Role, { big: string; small: string }> = {
     owner: { big: usd(cEq), small: `${pct(m.ret)} since the start` },
     head: { big: `${Math.round(cClosed)} / 20`, small: `trades completed · ${emails} emails` },
-    family: { big: usd(cFam), small: "each family's 1/14 share" },
+    family: { big: "14 families", small: "each with its own stake in the portfolio" },
   };
   const what: Record<Role, string> = {
     owner: "The big picture: how much the portfolio is worth, whether it is up or down, and what is held right now.",
@@ -862,7 +864,7 @@ const TOUR: { role: Role | null; sel?: string; t: string; b: string }[] = [
   { role: "owner", sel: '[data-tour="run"]', t: "Run the agent by hand", b: "The agent already runs twice every US trading day. This button runs it right now, after asking you to confirm." },
   { role: "head", sel: "#emails", t: "Karthik: emails", b: "Instructions from Karthik and the daily reports sent back. Click an email to read it and see how the system understood it." },
   { role: "head", sel: "#trades", t: "Every trade, with its reason", b: "One line per trade. Click Why? to see the news, the AI's reason and why it was sold." },
-  { role: "family", sel: "#fam", t: "Client families", b: "Choose one of the 14 families to see its own 1/14 share: value, profit and holdings." },
+  { role: "family", sel: "#fam", t: "Client families", b: "Choose one of the 14 families to see its own stake: value, profit and holdings (stakes are example values)." },
   { role: null, t: "You're all set", b: "Replay this tour any time with the ? button or 'Take the tour' on the start page." },
 ];
 
