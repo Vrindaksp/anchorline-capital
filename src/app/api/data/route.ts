@@ -46,7 +46,7 @@ export async function GET() {
           q(`SELECT t.*, COALESCE(s.trust_score, 1.0) AS trust_score FROM trades t LEFT JOIN source_trust s ON s.source_name = t.news_source ORDER BY t.opened_at DESC LIMIT 500`),
           q(`SELECT * FROM source_trust ORDER BY trust_score DESC`),
           q(`SELECT rule_key, rule_value, raw_instruction, updated_at FROM pilot_rules WHERE LEFT(rule_key, 1) <> '_' ORDER BY rule_key`),
-          q(`SELECT id, direction, subject, LEFT(body, 600) AS body, parsed_action, created_at FROM email_logs ORDER BY created_at DESC LIMIT 50`),
+          q(`SELECT id, direction, subject, LEFT(body, 6000) AS body, parsed_action, created_at FROM email_logs ORDER BY created_at DESC LIMIT 50`),
           q(`SELECT run_date::text AS run_date, SUM(input_tokens)::int AS input_tokens, SUM(output_tokens)::int AS output_tokens, SUM(estimated_cost_usd)::float AS cost, COUNT(*)::int AS runs FROM system_costs GROUP BY run_date ORDER BY run_date`),
           q(`SELECT id, created_at, summary, input_tokens, output_tokens, estimated_cost_usd::float AS cost FROM system_costs ORDER BY id DESC LIMIT 30`),
         ]);

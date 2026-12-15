@@ -206,7 +206,9 @@ export default function Page() {
       </div>
 
       <div>
-        <section className="mx-auto max-w-4xl px-4 pb-8 pt-10 text-center sm:pt-14">
+        <section className="relative">
+          <HeroDecor />
+          <div className="relative z-10 mx-auto max-w-4xl px-4 pb-20 pt-10 text-center sm:pt-14">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm dark:bg-white/10 dark:text-slate-200"><span className="h-2 w-2 rounded-full bg-brand" />AI-run paper trading pilot</span>
           <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-6xl">{hero[0]}<span className="text-brand">{hero[1]}</span></h1>
           <p className="mx-auto mt-4 max-w-xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">{hero[2]}</p>
@@ -219,6 +221,7 @@ export default function Page() {
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a stock (e.g. AAPL)" aria-label="Find a stock in the trade table" className="w-48 rounded-full border border-white/80 bg-white/80 px-4 py-2.5 text-sm outline-none focus:border-brand dark:border-white/10 dark:bg-white/[0.06]" />
             )}
             <button onClick={load} title="Reload the latest numbers" className="rounded-full border border-white/80 bg-white/60 px-4 py-2.5 text-xs text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">↻ Updated {mounted && updated ? updated.toLocaleTimeString() : "…"}</button>
+          </div>
           </div>
         </section>
 
@@ -373,19 +376,7 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
         <Kpi label="AI running cost" hint="What the AI has cost so far (Gemini usage). Charged per word read and written." value={`$${total.toFixed(4)}`} sub={`${costs.length} day(s) of runs`} data={costs.map((c) => n(c.cost))} color="#3FD5E6" />
       </div>
 
-      <Card title="Emails" right={<InfoTip text="Instructions received from Karthik and the daily reports the system sent back." />}>
-        {(d.emails || []).length === 0 ? <Empty text="No emails yet. Karthik's instructions and the system's daily reports will appear here." /> : (
-          <ul className="max-h-80 space-y-3 overflow-y-auto text-xs">
-            {d.emails.map((e: any) => (
-              <li key={e.id} className="rounded-xl bg-slate-500/10 p-3">
-                <div className="flex items-center justify-between"><Badge tone={e.direction === "INBOUND" ? "purple" : "gray"}>{e.direction === "INBOUND" ? "Received" : "Report sent"}</Badge><span className="text-slate-400">{new Date(e.created_at).toLocaleString()}</span></div>
-                <div className="mt-1 font-semibold">{e.subject}</div>
-                <div className="mt-1 line-clamp-3 text-slate-500">{e.body}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <EmailInbox emails={d.emails || []} />
 
       <Card
         title="Every trade, and why it was made"
@@ -551,5 +542,107 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
       </div>
       <Card title={`${label} value over time`}><EquityChart data={m.history.map((h: any) => ({ date: h.date, equity: h.equity * share }))} /></Card>
     </>
+  );
+}
+
+function HeroDecor() {
+  const pins: [number, number, number][] = [[4, 40, 30], [10, 70, 70], [17, 34, 20], [24, 56, 56], [31, 80, 24], [38, 44, 64], [46, 66, 30], [54, 38, 58], [61, 84, 22], [69, 48, 62], [76, 72, 32], [83, 40, 54], [90, 62, 26], [96, 36, 60]];
+  const tiles: [number, number, number, number][] = [[4, 55, 18, 16], [26, 30, 16, 14], [48, 62, 20, 16], [68, 24, 16, 14], [80, 58, 16, 16]];
+  const labels: [string, number, number][] = [["+1.21%", 10, 120], ["+0.81%", 33, 190], ["+2.36%", 72, 150], ["+0.64%", 91, 210]];
+  const fade = "linear-gradient(to top, black 40%, transparent 100%)";
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-80 overflow-hidden" style={{ maskImage: fade, WebkitMaskImage: fade }}>
+      <div className="absolute inset-x-[-25%] bottom-[-30px] h-72 origin-bottom" style={{ transform: "perspective(520px) rotateX(62deg)", backgroundImage: "linear-gradient(rgba(108,93,211,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(108,93,211,.22) 1px, transparent 1px)", backgroundSize: "70px 70px" }}>
+        {tiles.map(([l, t, w, hh], k) => <div key={k} className="absolute bg-brand/20" style={{ left: `${l}%`, top: `${t}%`, width: `${w}%`, height: `${hh}%` }} />)}
+      </div>
+      {pins.map(([l, hh, b], k) => (
+        <span key={k} className="absolute w-px bg-gradient-to-b from-brand to-transparent" style={{ left: `${l}%`, bottom: b, height: hh }}>
+          <span className="absolute -left-[2px] -top-[2px] h-[5px] w-[5px] rounded-full bg-brand" />
+        </span>
+      ))}
+      {labels.map(([t, l, b]) => <span key={t} className="absolute text-xs font-semibold text-brand/40" style={{ left: `${l}%`, bottom: b }}>{t}</span>)}
+    </div>
+  );
+}
+
+const shortWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+function parseAction(e: any): { summary?: string; changes: { key: string; value: string }[]; counts?: { bought: number; sold: number } } {
+  try {
+    if (e.direction === "INBOUND") {
+      const p = JSON.parse(e.parsed_action || "{}");
+      return { summary: p.summary, changes: (p.updated_rules || []).map((u: any) => ({ key: u.rule_key, value: String(u.rule_value) })) };
+    }
+    const mm = /(\d+) opened, (\d+) closed/.exec(e.parsed_action || "");
+    return { changes: [], counts: mm ? { bought: Number(mm[1]), sold: Number(mm[2]) } : undefined };
+  } catch {
+    return { changes: [] };
+  }
+}
+
+function EmailInbox({ emails }: { emails: any[] }) {
+  const [tab, setTab] = useState<"all" | "in" | "out">("all");
+  const [sel, setSel] = useState<number | null>(null);
+  const ins = emails.filter((e) => e.direction === "INBOUND");
+  const outs = emails.filter((e) => e.direction !== "INBOUND");
+  const list = tab === "in" ? ins : tab === "out" ? outs : emails;
+  const open = list.find((e) => e.id === sel) || list[0];
+  const act = open ? parseAction(open) : null;
+  const tabs = [["all", "All", emails.length], ["in", "Karthik's instructions", ins.length], ["out", "Daily reports", outs.length]] as const;
+  return (
+    <Card title="Emails" right={<InfoTip text="Left: every email the system received from Karthik or sent as a daily report. Click one to read it. For Karthik's instructions you also see how the system understood them and which rules changed." />}>
+      <div className="mb-3 flex flex-wrap gap-1 rounded-full bg-slate-500/10 p-1 text-xs" role="tablist" aria-label="Email filter">
+        {tabs.map(([k, label, c]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setSel(null); }} className={`rounded-full px-3 py-1.5 font-semibold ${tab === k ? "bg-brand text-white shadow" : "text-slate-500"}`}>{label} <span className="opacity-70">{c}</span></button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <div className="rounded-2xl bg-slate-500/5 px-4 py-8 text-center text-sm text-slate-500">
+          {tab === "out" || emails.length === 0 && tab === "all" ? "No emails yet. The daily report is sent after every trading day." : (
+            <>
+              <div className="font-semibold text-slate-700 dark:text-slate-200">No instructions from Karthik yet</div>
+              <div className="mt-1">When he emails a rule change, for example "sell all AVGO" or "no more than 5% in one stock", it shows up here with what the system understood. It is applied at the agent's next run.</div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-5">
+          <ul className="max-h-72 space-y-1 overflow-y-auto lg:col-span-2 lg:max-h-96">
+            {list.map((e) => {
+              const inb = e.direction === "INBOUND";
+              const on = open && open.id === e.id;
+              return (
+                <li key={e.id}>
+                  <button onClick={() => setSel(e.id)} aria-current={on} className={`flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition ${on ? "bg-brand/10 ring-1 ring-brand/30" : "hover:bg-slate-500/10"}`}>
+                    <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${inb ? "bg-brand text-white" : "bg-slate-500/15 text-slate-500"}`}>{inb ? "↓" : "↑"}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2"><span className="truncate text-sm font-semibold">{e.subject}</span><span className="shrink-0 text-[11px] text-slate-400">{shortWhen(e.created_at)}</span></span>
+                      <span className="block truncate text-xs text-slate-500">{inb ? "From Karthik" : "Sent by the system"} · {String(e.body).replace(/\s+/g, " ").slice(0, 70)}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {open && act && (
+            <article className="rounded-2xl bg-slate-500/5 p-4 lg:col-span-3" aria-label="Selected email">
+              <div className="flex flex-wrap items-center gap-2"><Badge tone={open.direction === "INBOUND" ? "purple" : "gray"}>{open.direction === "INBOUND" ? "Received from Karthik" : "Daily report sent"}</Badge><span className="text-xs text-slate-400">{new Date(open.created_at).toLocaleString()}</span></div>
+              <h4 className="mt-2 text-base font-bold text-slate-900 dark:text-white">{open.subject}</h4>
+              {open.direction === "INBOUND" ? (
+                <div className="mt-3 rounded-xl border border-brand/20 bg-brand/5 p-3 text-sm">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-brand">What the system understood</div>
+                  <p className="mt-1 text-slate-700 dark:text-slate-200">{act.summary || "No summary."}</p>
+                  {act.changes.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-2">{act.changes.map((c) => { const meta = RULE_LABELS[c.key]; return <span key={c.key} className="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white">{meta?.label || c.key}: {meta?.fmt ? meta.fmt(c.value) : c.value || "cleared"}</span>; })}</div>
+                  ) : <p className="mt-1 text-xs text-slate-500">No rules were changed.</p>}
+                </div>
+              ) : act.counts && (
+                <div className="mt-3 flex gap-2 text-xs font-semibold"><span className="rounded-full bg-emerald-500/15 px-3 py-1 text-emerald-600">{act.counts.bought} bought</span><span className="rounded-full bg-rose-500/15 px-3 py-1 text-rose-500">{act.counts.sold} sold</span></div>
+              )}
+              <pre className="mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-600 dark:text-slate-300">{open.body}</pre>
+            </article>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
