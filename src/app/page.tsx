@@ -94,6 +94,8 @@ export default function Page() {
   const [mounted, setMounted] = useState(false);
   const [intro, setIntro] = useState(true);
   const [tour, setTour] = useState(false);
+  const [tourI, setTourI] = useState(0);
+  const startTour = useCallback(() => { setTourI(0); setTour(true); }, []);
 
   const load = useCallback(async () => {
     try {
@@ -204,12 +206,12 @@ export default function Page() {
   };
   const hero = HERO[role ?? "owner"];
 
-  const tourEl = <Tour role={role} goto={goto} onClose={(done: boolean) => { localStorage.setItem("anchorline-tour", "1"); setTour(false); if (done) goto(null); }} />;
+  const tourEl = <Tour i={tourI} setI={setTourI} role={role} goto={goto} onClose={(done: boolean) => { localStorage.setItem("anchorline-tour", "1"); setTour(false); if (done) goto(null); }} />;
 
   if (!role) return (
     <>
-      <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} onReplay={() => setIntro(true)} onTour={() => setTour(true)} />
-      {intro && <Intro onDone={() => { sessionStorage.setItem("anchorline-intro", "1"); setIntro(false); if (!localStorage.getItem("anchorline-tour")) setTour(true); }} />}
+      <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} onReplay={() => setIntro(true)} onTour={() => startTour()} />
+      {intro && <Intro onDone={() => { sessionStorage.setItem("anchorline-intro", "1"); setIntro(false); if (!localStorage.getItem("anchorline-tour")) startTour(); }} />}
       {tour && !intro && tourEl}
     </>
   );
@@ -227,7 +229,7 @@ export default function Page() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <button onClick={() => setTour(true)} aria-label="Take the tour" title="Take the tour" className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-sm font-bold text-brand shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">?</button>
+            <button onClick={() => startTour()} aria-label="Take the tour" title="Take the tour" className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-sm font-bold text-brand shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">?</button>
             <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-base shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">{dark ? "☀" : "☾"}</button>
             <button data-tour="run" onClick={() => setConfirmRun(true)} disabled={running} className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand/40 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
               {running ? "Working…" : "▶ Run Now"}
@@ -864,8 +866,7 @@ const TOUR: { role: Role | null; sel?: string; t: string; b: string }[] = [
   { role: null, t: "You're all set", b: "Replay this tour any time with the ? button or 'Take the tour' on the start page." },
 ];
 
-function Tour({ role, goto, onClose }: { role: Role | null; goto: (r: Role | null) => void; onClose: (done: boolean) => void }) {
-  const [i, setI] = useState(0);
+function Tour({ i, setI, role, goto, onClose }: { i: number; setI: (n: number) => void; role: Role | null; goto: (r: Role | null) => void; onClose: (done: boolean) => void }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const st = TOUR[i];
   const last = i === TOUR.length - 1;
