@@ -206,9 +206,8 @@ export default function Page() {
       </div>
 
       <div>
-        <section className="relative">
-          <HeroDecor />
-          <div className="relative z-10 mx-auto max-w-4xl px-4 pb-20 pt-10 text-center sm:pt-14">
+        <section>
+          <div className="mx-auto max-w-4xl px-4 pb-4 pt-10 text-center sm:pt-14">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm dark:bg-white/10 dark:text-slate-200"><span className="h-2 w-2 rounded-full bg-brand" />AI-run paper trading pilot</span>
           <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-6xl">{hero[0]}<span className="text-brand">{hero[1]}</span></h1>
           <p className="mx-auto mt-4 max-w-xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">{hero[2]}</p>
@@ -223,6 +222,7 @@ export default function Page() {
             <button onClick={load} title="Reload the latest numbers" className="rounded-full border border-white/80 bg-white/60 px-4 py-2.5 text-xs text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">↻ Updated {mounted && updated ? updated.toLocaleTimeString() : "…"}</button>
           </div>
           </div>
+          <HeroDecor />
         </section>
 
         <main className="mx-auto max-w-7xl space-y-5 px-4 pb-8 sm:px-6">
@@ -322,11 +322,11 @@ function Owner({ m }: { m: any }) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="Portfolio value over time" className="xl:col-span-3"><EquityChart data={m.history} /></Card>
+        <Card title="Portfolio value over time" desc="Cash plus stocks, day by day." className="xl:col-span-3"><EquityChart data={m.history} /></Card>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="Stocks held right now" right={<InfoTip text="Stocks bought and not yet sold. 'Unrealized' is the profit or loss if they were sold at the current price." />} className="xl:col-span-2">
+        <Card title="Stocks held right now" desc="Bought and not sold yet." right={<InfoTip text="Stocks bought and not yet sold. 'Unrealized' is the profit or loss if they were sold at the current price." />} className="xl:col-span-2">
           {m.open.length === 0 ? <Empty text="Nothing held right now. The agent buys when it finds a strong news reason." /> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-sm">
@@ -345,7 +345,7 @@ function Owner({ m }: { m: any }) {
             </div>
           )}
         </Card>
-        <Card title="Pilot progress" right={<InfoTip text="The oversight committee wants at least 20 completed trades (bought and sold) before it can judge the pilot." />}>
+        <Card title="Pilot progress" desc="Goal: 20 completed trades." right={<InfoTip text="The oversight committee wants at least 20 completed trades (bought and sold) before it can judge the pilot." />}>
           <div className="space-y-4">
             <Progress value={m.closed.length} max={20} label="Completed trades (goal: 20)" />
             <div className="grid grid-cols-2 gap-3 text-center text-xs text-slate-500">
@@ -369,6 +369,13 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
   const toggle = (id: number) => setExpanded((s) => { const x = new Set(s); x.has(id) ? x.delete(id) : x.add(id); return x; });
   return (
     <>
+      <nav aria-label="Jump to a section" className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-slate-400">Jump to:</span>
+        {([["emails", "Emails"], ["trades", "Trades"], ["rules", "Rules"], ["trust", "News trust"], ["cost", "AI cost"]] as const).map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="rounded-full bg-white/80 px-3 py-1.5 font-semibold text-brand shadow-sm hover:bg-brand hover:text-white dark:bg-white/[0.06]">{label}</a>
+        ))}
+      </nav>
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Finished trades" hint="Trades that were bought and then sold. The committee needs at least 20." value={String(m.closed.length)} sub={`${m.open.length} still held`} data={m.cumPnl} color="#6C5DD3" />
         <Kpi label="Locked-in profit" hint="Profit or loss from trades that are finished (sold)." value={usd(m.realized)} trend={m.closed.length ? m.realized : undefined} sub={!m.closed.length ? "no finished trades yet" : m.realized > 0 ? "net gain" : m.realized < 0 ? "net loss" : "break-even"} data={m.cumPnl} color={m.realized >= 0 ? "#2FCB8E" : "#EA3E50"} />
@@ -379,7 +386,9 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
       <EmailInbox emails={d.emails || []} />
 
       <Card
+        id="trades"
         title="Every trade, and why it was made"
+        desc="One line per trade. Click Why? to read the news, the AI's reason and why it was sold."
         right={
           <div className="flex gap-1 rounded-xl bg-slate-500/10 p-1 text-xs" role="group" aria-label="Filter trades">
             {([["ALL", "All"], ["OPEN", "Held now"], ["CLOSED", "Sold"]] as const).map(([f, label]) => (
@@ -408,7 +417,7 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
                   return (
                     <Fragment key={t.id}>
                       <tr className="align-top">
-                        <td className="py-2.5 pr-3 text-sm font-bold">{t.symbol}</td>
+                        <td className="py-3.5 pr-3 text-sm font-bold">{t.symbol}</td>
                         <td className="pr-3"><Badge tone={st.tone}>{st.label}</Badge></td>
                         <td className="pr-3">{t.entry_price ? usd(n(t.entry_price)) : t.notional ? <span className="text-slate-400">order for {usd(n(t.notional), 0)}</span> : "—"}</td>
                         <td className="pr-3">{t.exit_price ? usd(n(t.exit_price)) : t.current_price ? usd(n(t.current_price)) : "—"}</td>
@@ -438,9 +447,6 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
                           </td>
                         </tr>
                       )}
-                      {!isOpen && (
-                        <tr><td colSpan={6} className="pb-3 pr-3 text-slate-500"><span className="line-clamp-1">{t.reasoning}</span></td></tr>
-                      )}
                     </Fragment>
                   );
                 })}
@@ -450,15 +456,15 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
         )}
       </Card>
 
-      <div className="grid gap-4">
-        <Card title="Rules the system is following" right={<InfoTip text="The safety limits and any instructions Karthik has sent by email. Emailed changes are picked up at the agent's next run." />}>
-          <ul className="space-y-2.5 text-sm">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card id="rules" title="Rules the system follows" desc="Safety limits, plus anything Karthik changed by email." right={<InfoTip text="Emailed changes are picked up at the agent's next run and show a purple 'set by email' tag." />}>
+          <ul className="divide-y divide-slate-500/10 text-sm">
             {(d.rules || []).map((r: any) => {
               const meta = RULE_LABELS[r.rule_key];
               const raw = String(r.rule_value ?? "");
               const byEmail = r.raw_instruction && r.raw_instruction !== "default" && r.raw_instruction !== "executed and cleared";
               return (
-                <li key={r.rule_key} className="flex items-start justify-between gap-3">
+                <li key={r.rule_key} className="flex items-start justify-between gap-3 py-2.5">
                   <span className="flex items-center gap-1 text-slate-500">{meta?.label || r.rule_key}{meta && <InfoTip text={meta.hint} />}</span>
                   <span className="text-right font-semibold">
                     {raw ? (meta?.fmt ? meta.fmt(raw) : raw) : "—"}
@@ -468,15 +474,30 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
               );
             })}
           </ul>
-          <h4 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-400">How much each news source is trusted</h4>
-          {(d.trust || []).length === 0 ? <p className="text-xs text-slate-400">Every source starts at 1.00. Scores change after trades are sold: up if the trade made money, down if it lost.</p> : (
-            <ul className="space-y-1 text-xs">{d.trust.map((s: any) => <li key={s.source_name} className="flex justify-between"><span>{s.source_name}</span><span>{n(s.trust_score).toFixed(2)} · {s.winning_trades} of {s.total_trades} trades won</span></li>)}</ul>
-          )}
         </Card>
 
+        <Card id="trust" title="News source trust" desc="Sources that led to winning trades are trusted more, losing ones less.">
+          {(d.trust || []).length === 0 ? <p className="text-sm text-slate-500">Every source starts at 1.00. Scores change after trades are sold: up 0.10 if the trade made money, down 0.15 if it lost.</p> : (
+            <ul className="divide-y divide-slate-500/10 text-sm">{d.trust.map((s: any) => (
+              <li key={s.source_name} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate font-semibold">{s.source_name}</span>
+                <span className="shrink-0 text-xs text-slate-500">{s.winning_trades} of {s.total_trades} won <span className="ml-2 rounded-full bg-brand/10 px-2.5 py-1 text-sm font-bold text-brand">{n(s.trust_score).toFixed(2)}</span></span>
+              </li>
+            ))}</ul>
+          )}
+        </Card>
       </div>
 
-      <Card title="Agent runs" right={<InfoTip text="One row each time the agent woke up, with how much AI it used and what it cost." />}>
+      <Card id="cost" title="Daily AI cost" desc="What the AI costs per day to run." right={<InfoTip text="What it costs per day to run the AI: $0.75 per million words read and $3.75 per million words written." />}>
+        <Bars data={costs.map((c) => ({ date: c.run_date, cost: n(c.cost) }))} dataKey="cost" xKey="date" fmt={(v) => `$${v.toFixed(4)}`} color="#3FD5E6" />
+      </Card>
+
+      <details className="group rounded-3xl border border-white/80 bg-white/80 p-5 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white"><span className="h-5 w-1.5 rounded-full bg-brand" />Technical log: agent runs <span className="text-xs font-normal text-slate-400">({(d.runs || []).length})</span></span>
+          <span className="text-xs font-semibold text-brand group-open:hidden">Show ▾</span><span className="hidden text-xs font-semibold text-brand group-open:inline">Hide ▴</span>
+        </summary>
+        <p className="mb-3 mt-1 pl-3.5 text-xs text-slate-500">One row each time the agent woke up, with the AI usage and cost of that run.</p>
         {(d.runs || []).length === 0 ? <Empty text="No runs yet." /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-xs">
@@ -485,11 +506,7 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
             </table>
           </div>
         )}
-      </Card>
-
-      <Card title="Daily AI cost" right={<InfoTip text="What it costs per day to run the AI: $0.75 per million words read and $3.75 per million words written." />}>
-        <Bars data={costs.map((c) => ({ date: c.run_date, cost: n(c.cost) }))} dataKey="cost" xKey="date" fmt={(v) => `$${v.toFixed(4)}`} color="#3FD5E6" />
-      </Card>
+      </details>
     </>
   );
 }
@@ -524,7 +541,7 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="What your family owns" className="xl:col-span-2">
+        <Card title="What your family owns" desc="Your 1/14 share of every stock held." className="xl:col-span-2">
           {holdings.length === 0 ? <Empty text="Your family's money is fully in cash right now. The agent invests when it finds a strong news reason." /> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[380px] text-sm">
@@ -538,7 +555,7 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
             </div>
           )}
         </Card>
-        <Card title="Where your family's money is"><Donut data={[...holdings, { name: "Cash", value: fCash }]} center={label} /></Card>
+        <Card title="Where your family's money is" desc="Stocks versus cash."><Donut data={[...holdings, { name: "Cash", value: fCash }]} center={label} /></Card>
       </div>
       <Card title={`${label} value over time`}><EquityChart data={m.history.map((h: any) => ({ date: h.date, equity: h.equity * share }))} /></Card>
     </>
@@ -548,11 +565,11 @@ function Family({ m, family, setFamily }: { m: any; family: number; setFamily: (
 function HeroDecor() {
   const pins: [number, number, number][] = [[4, 40, 30], [10, 70, 70], [17, 34, 20], [24, 56, 56], [31, 80, 24], [38, 44, 64], [46, 66, 30], [54, 38, 58], [61, 84, 22], [69, 48, 62], [76, 72, 32], [83, 40, 54], [90, 62, 26], [96, 36, 60]];
   const tiles: [number, number, number, number][] = [[4, 55, 18, 16], [26, 30, 16, 14], [48, 62, 20, 16], [68, 24, 16, 14], [80, 58, 16, 16]];
-  const labels: [string, number, number][] = [["+1.21%", 9, 110], ["+0.81%", 27, 150], ["+2.36%", 76, 120], ["+0.64%", 91, 150]];
+  const labels: [string, number, number][] = [["+1.21%", 9, 100], ["+0.81%", 27, 118], ["+2.36%", 76, 104], ["+0.64%", 91, 120]];
   const fade = "linear-gradient(to top, black 40%, transparent 100%)";
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-64 overflow-hidden" style={{ maskImage: fade, WebkitMaskImage: fade }}>
-      <div className="absolute inset-x-[-25%] bottom-[-30px] h-72 origin-bottom" style={{ transform: "perspective(520px) rotateX(62deg)", backgroundImage: "linear-gradient(rgba(108,93,211,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(108,93,211,.22) 1px, transparent 1px)", backgroundSize: "70px 70px" }}>
+    <div aria-hidden="true" className="pointer-events-none relative mx-auto h-44 max-w-7xl overflow-hidden" style={{ maskImage: fade, WebkitMaskImage: fade }}>
+      <div className="absolute inset-x-[-25%] bottom-[-20px] h-52 origin-bottom" style={{ transform: "perspective(520px) rotateX(62deg)", backgroundImage: "linear-gradient(rgba(108,93,211,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(108,93,211,.22) 1px, transparent 1px)", backgroundSize: "70px 70px" }}>
         {tiles.map(([l, t, w, hh], k) => <div key={k} className="absolute bg-brand/20" style={{ left: `${l}%`, top: `${t}%`, width: `${w}%`, height: `${hh}%` }} />)}
       </div>
       {pins.map(([l, hh, b], k) => (
@@ -589,7 +606,7 @@ function EmailInbox({ emails }: { emails: any[] }) {
   const act = open ? parseAction(open) : null;
   const tabs = [["all", "All", emails.length], ["in", "Karthik's instructions", ins.length], ["out", "Daily reports", outs.length]] as const;
   return (
-    <Card title="Emails" right={<InfoTip text="Left: every email the system received from Karthik or sent as a daily report. Click one to read it. For Karthik's instructions you also see how the system understood them and which rules changed." />}>
+    <Card id="emails" title="Emails" desc="What Karthik told the system, and the daily reports it sent back." right={<InfoTip text="Left: every email the system received from Karthik or sent as a daily report. Click one to read it. For Karthik's instructions you also see how the system understood them and which rules changed." />}>
       <div className="mb-3 flex flex-wrap gap-1 rounded-full bg-slate-500/10 p-1 text-xs" role="tablist" aria-label="Email filter">
         {tabs.map(([k, label, c]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setSel(null); }} className={`rounded-full px-3 py-1.5 font-semibold ${tab === k ? "bg-brand text-white shadow" : "text-slate-500"}`}>{label} <span className="opacity-70">{c}</span></button>

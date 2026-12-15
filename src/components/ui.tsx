@@ -6,12 +6,15 @@ export const usd = (n: number | null | undefined, d = 2) =>
 export const pct = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`);
 export const PALETTE = ["#6C5DD3", "#FF754C", "#3FD5E6", "#EA3E50", "#4F8BFF", "#F5B83D", "#2FCB8E", "#B06AB3"];
 
-export function Card({ title, children, className = "", right }: { title?: string; children: React.ReactNode; className?: string; right?: React.ReactNode }) {
+export function Card({ title, desc, id, children, className = "", right }: { title?: string; desc?: string; id?: string; children: React.ReactNode; className?: string; right?: React.ReactNode }) {
   return (
-    <div className={`rounded-3xl border border-white/80 bg-white/80 p-5 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none ${className}`}>
+    <div id={id} className={`scroll-mt-28 rounded-3xl border border-white/80 bg-white/80 p-5 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none ${className}`}>
       {(title || right) && (
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</h3>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white"><span className="h-5 w-1.5 shrink-0 rounded-full bg-brand" />{title}</h3>
+            {desc && <p className="mt-1 pl-3.5 text-xs text-slate-500">{desc}</p>}
+          </div>
           {right}
         </div>
       )}
