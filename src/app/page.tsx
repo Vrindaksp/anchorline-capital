@@ -89,7 +89,7 @@ export default function Page() {
   const [runMsg, setRunMsg] = useState<string>("");
   const [updated, setUpdated] = useState<Date | null>(null);
   const [query, setQuery] = useState("");
-  const [howOpen, setHowOpen] = useState(true);
+  const [howOpen, setHowOpen] = useState(false);
   const [now, setNow] = useState<Date>(new Date());
   const [mounted, setMounted] = useState(false);
 
@@ -106,7 +106,6 @@ export default function Page() {
   useEffect(() => {
     const saved = localStorage.getItem("anchorline-theme");
     if (saved) setDark(saved === "dark");
-    if (localStorage.getItem("anchorline-how-seen")) setHowOpen(false);
     setNow(new Date());
     setMounted(true);
     load();
@@ -234,9 +233,7 @@ export default function Page() {
           {/* live status strip */}
           {mounted && <div className="flex flex-wrap gap-2 text-xs">
             <Chip dot={isOpen ? "bg-emerald-500" : "bg-slate-400"} label={isOpen ? "US market is open" : "US market is closed"} tip="The US stock market is open Mon–Fri, 8:00 pm to 2:30 am Indian time. Orders placed while it is closed wait for the next open." />
-            <Chip dot="bg-brand" label={pilotLabel(now, endDate)} tip="The committee's test window is 14–18 December 2026. The agent keeps running after that until its end date." />
-            <Chip dot="bg-sky-400" label={`Agent last ran ${ago(lastRun)}`} tip="The AI agent wakes up automatically twice every US trading day. You can also run it by hand with the purple button." />
-            <Chip dot="bg-amber-400" label={`Next automatic run: ${fmtWhen(nextRun)}`} tip="Shown in your local time. It reads the news, decides, trades and emails Karthik a short report." />
+            <Chip dot="bg-sky-400" label={`Agent last ran ${ago(lastRun)} · next run ${fmtWhen(nextRun)}`} tip="The AI agent wakes up automatically twice every US trading day (times shown in your local time). It reads the news, decides, trades and emails Karthik a short report. The committee test window is 14–18 Dec 2026." />
           </div>}
 
           {runMsg && <div role="status" className="rounded-xl bg-brand/10 px-4 py-3 text-sm text-brand">{runMsg}</div>}
@@ -308,8 +305,6 @@ function HowItWorks({ open, setOpen }: { open: boolean; setOpen: (o: boolean) =>
 }
 
 function Owner({ m }: { m: any }) {
-  const alloc = [...m.positions.map((p: any) => ({ name: p.symbol, value: p.market_value })), { name: "Cash", value: m.cash }];
-  const feed = [...m.trades].slice(0, 8);
   const gain = m.equity - START_EQUITY;
   return (
     <>
@@ -323,16 +318,14 @@ function Owner({ m }: { m: any }) {
         </p>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Kpi label="Portfolio value" hint="Cash plus the current value of every stock held, in practice dollars. The portfolio started at $100,000." value={usd(m.equity)} sub={`${usd(gain)} since start`} trend={gain} data={m.eqSeries} color="#6C5DD3" />
         <Kpi label="Total return" hint="How much the portfolio has grown or shrunk since the start, as a percentage." value={pct(m.ret)} sub={`${m.closed.length} finished trades`} trend={m.ret} data={m.eqSeries.map((v: number) => ((v - START_EQUITY) / START_EQUITY) * 100)} color={m.ret >= 0 ? "#2FCB8E" : "#EA3E50"} />
-        <Kpi label="Cash on hand" hint="Money not invested right now. The system always keeps at least 15% of the portfolio here as a safety cushion." value={usd(m.cash)} sub={`${((m.cash / m.equity) * 100).toFixed(1)}% of portfolio`} data={m.cashSeries} color="#3FD5E6" />
         <Kpi label="Trades that made money" hint="Of the trades that have been bought AND sold, the share that ended in profit." value={m.closed.length ? `${m.winRate.toFixed(0)}%` : "—"} sub={m.closed.length ? `${m.wins} of ${m.closed.length}` : "No finished trades yet"} trend={m.closed.length ? m.winRate - 50 : undefined} data={m.winSeries} color="#FF754C" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="Portfolio value over time" className="xl:col-span-2"><EquityChart data={m.history} /></Card>
-        <Card title="Where the money is"><Donut data={alloc} center="Portfolio" /></Card>
+        <Card title="Portfolio value over time" className="xl:col-span-3"><EquityChart data={m.history} /></Card>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
@@ -366,27 +359,6 @@ function Owner({ m }: { m: any }) {
         </Card>
       </div>
 
-      <Card title="What the agent did recently">
-        {feed.length === 0 ? <Empty text="No activity yet. When the agent buys or sells, it shows up here with the reason." /> : (
-          <ul className="divide-y divide-slate-500/10 text-sm">
-            {feed.map((t: any) => {
-              const sold = t.status === "CLOSED";
-              return (
-                <li key={t.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div>
-                      <span className="font-semibold">{sold ? "Sold" : "Bought"} {t.symbol}</span>{" "}
-                      {sold ? <Badge tone={n(t.pnl) > 0 ? "green" : "red"}>{usd(n(t.pnl))} {n(t.pnl) > 0 ? "profit" : "loss"}</Badge> : <Badge tone="purple">{tradeStatus(t).label}</Badge>}
-                    </div>
-                    <div className="mt-0.5 text-slate-500">{t.news_headline}</div>
-                  </div>
-                  <span className="text-xs text-slate-400">{ago(sold ? t.closed_at : t.opened_at)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
     </>
   );
 }
@@ -407,6 +379,20 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
         <Kpi label="AI running cost" hint="What the AI has cost so far (Gemini usage). Charged per word read and written." value={`$${total.toFixed(4)}`} sub={`${costs.length} day(s) of runs`} data={costs.map((c) => n(c.cost))} color="#3FD5E6" />
       </div>
 
+      <Card title="Emails" right={<InfoTip text="Instructions received from Karthik and the daily reports the system sent back." />}>
+        {(d.emails || []).length === 0 ? <Empty text="No emails yet. Karthik's instructions and the system's daily reports will appear here." /> : (
+          <ul className="max-h-80 space-y-3 overflow-y-auto text-xs">
+            {d.emails.map((e: any) => (
+              <li key={e.id} className="rounded-xl bg-slate-500/10 p-3">
+                <div className="flex items-center justify-between"><Badge tone={e.direction === "INBOUND" ? "purple" : "gray"}>{e.direction === "INBOUND" ? "Received" : "Report sent"}</Badge><span className="text-slate-400">{new Date(e.created_at).toLocaleString()}</span></div>
+                <div className="mt-1 font-semibold">{e.subject}</div>
+                <div className="mt-1 line-clamp-3 text-slate-500">{e.body}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       <Card
         title="Every trade, and why it was made"
         right={
@@ -417,10 +403,9 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
           </div>
         }
       >
-        <div className="mb-4"><Progress value={m.closed.length} max={20} label="Finished trades toward the committee's goal" /></div>
         {shown.length === 0 ? <Empty text={m.trades.length ? "No trades match this filter." : "No trades yet. The agent only buys when it has a clear news reason, so quiet days pass without a trade."} /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-left text-xs">
+            <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="text-slate-400">
                 <tr>
                   <th className="pb-2 pr-3 font-medium">Stock</th>
@@ -428,8 +413,6 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
                   <th className="pb-2 pr-3 font-medium">Bought at</th>
                   <th className="pb-2 pr-3 font-medium">Now / sold at</th>
                   <th className="pb-2 pr-3 font-medium">Profit / loss</th>
-                  <th className="pb-2 pr-3 font-medium">Held</th>
-                  <th className="pb-2 pr-3 font-medium">News source <InfoTip text="The website the news came from. Trust starts at 1.00. It rises 0.10 after a winning trade and falls 0.15 after a losing one (range 0.2 to 2.0). The AI prefers sources with higher trust." /></th>
                   <th className="pb-2 font-medium"><span className="sr-only">Details</span></th>
                 </tr>
               </thead>
@@ -447,15 +430,13 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
                         <td className={`pr-3 font-semibold ${n(t.pnl) > 0 ? "text-emerald-500" : n(t.pnl) < 0 ? "text-rose-500" : ""}`}>
                           {t.pnl != null ? usd(n(t.pnl)) : t.unrealized_pl != null ? <span className={n(t.unrealized_pl) >= 0 ? "text-emerald-500" : "text-rose-500"}>{usd(n(t.unrealized_pl))}<span className="block font-normal text-slate-400">so far</span></span> : "—"}
                         </td>
-                        <td className="pr-3">{t.status === "OPEN" ? `day ${t.trading_days_held}` : `${t.trading_days_held} day(s)`}</td>
-                        <td className="pr-3">{t.news_source}<span className="block text-slate-400">trust {n(t.trust_score).toFixed(2)}</span></td>
                         <td className="whitespace-nowrap text-right">
                           <button onClick={() => toggle(t.id)} aria-expanded={isOpen} className="rounded-lg px-2 py-1 font-semibold text-brand hover:bg-brand/10">{isOpen ? "Hide reason ▴" : "Why? ▾"}</button>
                         </td>
                       </tr>
                       {isOpen && (
                         <tr className="bg-slate-500/5">
-                          <td colSpan={8} className="px-4 py-3">
+                          <td colSpan={6} className="px-4 py-3">
                             <div className="grid gap-3 text-sm sm:grid-cols-2">
                               <div>
                                 <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">The news that triggered it</div>
@@ -465,14 +446,15 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
                               <div>
                                 <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">The AI's written reason</div>
                                 <div className="mt-1 text-slate-700 dark:text-slate-200">{t.reasoning}</div>
-                                {t.exit_reason && <div className="mt-2 text-slate-500"><b>Why it was sold:</b> {t.exit_reason}</div>}
+                                <div className="mt-2 text-slate-500">Source: {t.news_source} (trust {n(t.trust_score).toFixed(2)}) · held {t.trading_days_held} trading day(s)</div>
+                                {t.exit_reason && <div className="mt-1 text-slate-500"><b>Why it was sold:</b> {t.exit_reason}</div>}
                               </div>
                             </div>
                           </td>
                         </tr>
                       )}
                       {!isOpen && (
-                        <tr><td colSpan={8} className="pb-3 pr-3 text-slate-500"><span className="line-clamp-1">{t.reasoning}</span></td></tr>
+                        <tr><td colSpan={6} className="pb-3 pr-3 text-slate-500"><span className="line-clamp-1">{t.reasoning}</span></td></tr>
                       )}
                     </Fragment>
                   );
@@ -483,7 +465,7 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
         )}
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4">
         <Card title="Rules the system is following" right={<InfoTip text="The safety limits and any instructions Karthik has sent by email. Emailed changes are picked up at the agent's next run." />}>
           <ul className="space-y-2.5 text-sm">
             {(d.rules || []).map((r: any) => {
@@ -507,19 +489,6 @@ function Head({ m, d, query }: { m: any; d: any; query: string }) {
           )}
         </Card>
 
-        <Card title="Emails" right={<InfoTip text="Instructions received from Karthik and the daily reports the system sent back." />}>
-          {(d.emails || []).length === 0 ? <Empty text="No emails yet. Karthik's instructions and the system's daily reports will appear here." /> : (
-            <ul className="max-h-96 space-y-3 overflow-y-auto text-xs">
-              {d.emails.map((e: any) => (
-                <li key={e.id} className="rounded-xl bg-slate-500/10 p-3">
-                  <div className="flex items-center justify-between"><Badge tone={e.direction === "INBOUND" ? "purple" : "gray"}>{e.direction === "INBOUND" ? "Received" : "Report sent"}</Badge><span className="text-slate-400">{new Date(e.created_at).toLocaleString()}</span></div>
-                  <div className="mt-1 font-semibold">{e.subject}</div>
-                  <div className="mt-1 line-clamp-3 text-slate-500">{e.body}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
       </div>
 
       <Card title="Agent runs" right={<InfoTip text="One row each time the agent woke up, with how much AI it used and what it cost." />}>
