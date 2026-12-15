@@ -92,6 +92,7 @@ export default function Page() {
   const [howOpen, setHowOpen] = useState(false);
   const [now, setNow] = useState<Date>(new Date());
   const [mounted, setMounted] = useState(false);
+  const [intro, setIntro] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +107,7 @@ export default function Page() {
   useEffect(() => {
     const saved = localStorage.getItem("anchorline-theme");
     if (saved) setDark(saved === "dark");
+    if (sessionStorage.getItem("anchorline-intro") || location.hash.length > 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) setIntro(false);
     setNow(new Date());
     setMounted(true);
     load();
@@ -201,7 +203,12 @@ export default function Page() {
   };
   const hero = HERO[role ?? "owner"];
 
-  if (!role) return <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} />;
+  if (!role) return (
+    <>
+      <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} onReplay={() => setIntro(true)} />
+      {intro && <Intro onDone={() => { sessionStorage.setItem("anchorline-intro", "1"); setIntro(false); }} />}
+    </>
+  );
 
   return (
     <div className="min-h-screen overflow-x-clip text-slate-800 dark:text-slate-100">
@@ -736,7 +743,7 @@ function EmailInbox({ emails }: { emails: any[] }) {
   );
 }
 
-function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun }: any) {
+function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun, onReplay }: any) {
   const emails = (d?.emails || []).length;
   const cEq = useCountUp(m.equity);
   const cClosed = useCountUp(m.closed.length, 700);
@@ -801,7 +808,36 @@ function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun }:
         <HowItWorks open fixed setOpen={() => {}} />
       </main>
 
-      <p className="mx-auto max-w-2xl px-6 pb-10 text-center text-xs text-slate-400">Paper trading only: practice money at real market prices. Nothing here is real money or investment advice.</p>
+      <p className="mx-auto max-w-2xl px-6 pb-10 text-center text-xs text-slate-400">Paper trading only: practice money at real market prices. Nothing here is real money or investment advice. <button onClick={onReplay} className="font-semibold text-brand hover:underline">▶ Replay intro</button></p>
+    </div>
+  );
+}
+
+function Intro({ onDone }: { onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const t1 = setTimeout(() => setLeaving(true), 3000);
+    const t2 = setTimeout(onDone, 3600);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [onDone]);
+  const skip = () => { setLeaving(true); setTimeout(onDone, 450); };
+  const word = "ANCHORLINE".split("");
+  return (
+    <div role="presentation" onClick={skip} onKeyDown={skip} className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center bg-[#070816] text-white transition-all duration-500 ease-out" style={{ opacity: leaving ? 0 : 1, transform: leaving ? "scale(1.08)" : "none", background: "radial-gradient(700px 420px at 50% 45%, rgba(108,93,211,0.35), rgba(7,8,22,1) 70%)" }}>
+      <div className="relative flex flex-col items-center">
+        <div className="w-px origin-top bg-gradient-to-b from-transparent via-[#8E80F0] to-[#8E80F0]" style={{ height: 130, animation: "introLine .8s cubic-bezier(.3,.7,.2,1) both" }} />
+        <div className="relative -mt-[5px]">
+          <span className="absolute left-1/2 top-1/2 -ml-4 -mt-4 h-8 w-8 rounded-full border border-[#8E80F0]" style={{ animation: "introRing 1.2s ease-out .85s both" }} />
+          <span className="absolute left-1/2 top-1/2 -ml-4 -mt-4 h-8 w-8 rounded-full border border-[#8E80F0]" style={{ animation: "introRing 1.2s ease-out 1.1s both" }} />
+          <span className="block h-[10px] w-[10px] rounded-full bg-[#8E80F0]" style={{ boxShadow: "0 0 24px 6px rgba(142,128,240,.8)", animation: "introDot .5s ease-out .75s both" }} />
+        </div>
+        <div className="mt-8 flex text-3xl font-extrabold tracking-[0.18em] sm:text-5xl" aria-label="Anchorline Capital">
+          {word.map((ch, i) => <span key={i} style={{ animation: `introLetter .6s ease-out ${1.25 + i * 0.07}s both` }}>{ch}</span>)}
+        </div>
+        <div className="mt-3 text-xs font-semibold tracking-[0.55em] text-[#8E80F0] sm:text-sm" style={{ animation: "introFade .8s ease-out 2.1s both" }}>CAPITAL</div>
+        <div className="mt-6 text-xs text-slate-400" style={{ animation: "introFade .8s ease-out 2.3s both" }}>An AI that trades the news</div>
+      </div>
+      <div className="absolute bottom-6 text-[11px] text-slate-500">Click anywhere to skip</div>
     </div>
   );
 }
