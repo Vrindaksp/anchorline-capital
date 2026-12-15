@@ -187,7 +187,7 @@ export default function Page() {
 
   return (
     <div className="min-h-screen overflow-x-clip text-slate-800 dark:text-slate-100">
-      <div className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+      <div className="sticky top-0 z-30 bg-[#F4F1FF]/70 px-3 pb-3 pt-3 backdrop-blur-md dark:bg-[#070816]/70 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <div className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
           <nav role="tablist" aria-label="Choose your view" className="order-3 flex w-full gap-1 rounded-full border border-white/80 bg-white/80 p-1 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none sm:order-none sm:w-auto">
