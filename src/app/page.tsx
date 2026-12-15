@@ -80,7 +80,7 @@ const RULE_LABELS: Record<string, { label: string; fmt?: (v: string) => string; 
 };
 
 export default function Page() {
-  const [role, setRole] = useState<Role>("owner");
+  const [role, setRole] = useState<Role | null>(null);
   const [dark, setDark] = useState(true);
   const [data, setData] = useState<any>(null);
   const [family, setFamily] = useState(1);
@@ -113,6 +113,23 @@ export default function Page() {
     const c = setInterval(() => setNow(new Date()), 30000);
     return () => { clearInterval(t); clearInterval(c); };
   }, [load]);
+
+  const goto = useCallback((r: Role | null) => {
+    setRole(r);
+    history.pushState(null, "", r ? `#${r}` : location.pathname + location.search);
+    window.scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    const read = () => {
+      const h = location.hash.slice(1);
+      if (h === "owner" || h === "head" || h === "family") setRole(h);
+      else if (h === "") setRole(null);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    window.addEventListener("popstate", read);
+    return () => { window.removeEventListener("hashchange", read); window.removeEventListener("popstate", read); };
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -172,7 +189,6 @@ export default function Page() {
     };
   }, [data]);
 
-  const cur = ROLES.find((r) => r.id === role)!;
   const endDate = (data?.rules || []).find((r: any) => r.rule_key === "pilot_end_date")?.rule_value;
   const lastRun = data?.runs?.[0]?.created_at as string | undefined;
   const isOpen = marketOpenNow(now);
@@ -183,16 +199,19 @@ export default function Page() {
     head: ["Every trade, ", "explained", "See each trade with its news reason, the rules in force, Karthik's emails, and what the AI costs per day."],
     family: ["Your family's share, ", "at a glance", "Each of the 14 families owns exactly 1/14 of the portfolio. See its value, profit and holdings."],
   };
-  const hero = HERO[role];
+  const hero = HERO[role ?? "owner"];
+
+  if (!role) return <Cover m={m} d={data} dark={dark} setDark={setDark} goto={goto} mounted={mounted} isOpen={isOpen} lastRun={lastRun} nextRun={nextRun} />;
 
   return (
     <div className="min-h-screen overflow-x-clip text-slate-800 dark:text-slate-100">
       <div className="sticky top-0 z-30 bg-[#F4F1FF]/70 px-3 pb-3 pt-3 backdrop-blur-md dark:bg-[#070816]/70 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <div className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
+          <button onClick={() => goto(null)} title="Back to the start page" className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></button>
           <nav role="tablist" aria-label="Choose your view" className="order-3 flex w-full gap-1 rounded-full border border-white/80 bg-white/80 p-1 shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none sm:order-none sm:w-auto">
+            <button onClick={() => goto(null)} title="Back to the start page" aria-label="Home" className="rounded-full px-3 py-2 text-sm text-slate-500 hover:text-brand">⌂</button>
             {ROLES.map((r) => (
-              <button key={r.id} role="tab" aria-selected={role === r.id} onClick={() => setRole(r.id)} title={r.sub}
+              <button key={r.id} role="tab" aria-selected={role === r.id} onClick={() => goto(r.id)} title={r.sub}
                 className={`flex-1 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex-none ${role === r.id ? "bg-brand text-white shadow-md shadow-brand/30" : "text-slate-600 hover:text-brand dark:text-slate-300"}`}>{r.name}</button>
             ))}
           </nav>
@@ -217,7 +236,7 @@ export default function Page() {
               <span className="text-left text-xs leading-tight text-slate-500">completed trades<br />toward the goal</span>
             </div>
             {role === "head" && (
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a stock (e.g. AAPL)" aria-label="Find a stock in the trade table" className="w-48 rounded-full border border-white/80 bg-white/80 px-4 py-2.5 text-sm outline-none focus:border-brand dark:border-white/10 dark:bg-white/[0.06]" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a stock (e.g. AAPL)" aria-label="Find a stock in the trade table" className="w-56 rounded-full border-2 border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-brand dark:border-white/30 dark:bg-[#1B1E3A] dark:text-white dark:placeholder:text-slate-300" />
             )}
             <button onClick={load} title="Reload the latest numbers" className="rounded-full border border-white/80 bg-white/60 px-4 py-2.5 text-xs text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">↻ Updated {mounted && updated ? updated.toLocaleTimeString() : "…"}</button>
           </div>
@@ -270,14 +289,14 @@ function Chip({ dot, label, tip }: { dot: string; label: string; tip: string }) 
   );
 }
 
-function HowItWorks({ open, setOpen }: { open: boolean; setOpen: (o: boolean) => void }) {
+function HowItWorks({ open, setOpen, fixed = false }: { open: boolean; setOpen: (o: boolean) => void; fixed?: boolean }) {
   const steps = [
     { t: "1 · Read", d: "Every trading day the AI reads fresh company news and official SEC filings for 35 big US stocks." },
     { t: "2 · Decide", d: "It picks up to 6 stocks with a clear news reason and writes down why. On a quiet day it buys nothing." },
     { t: "3 · Stay safe", d: "Hard limits: no stock above 10% of the portfolio (max $4,500), 15% always kept in cash, sold within 3 trading days." },
     { t: "4 · Learn & report", d: "After each sale it trusts good news sources more and bad ones less, then emails Karthik what it did and why." },
   ];
-  if (!open) {
+  if (!open && !fixed) {
     return <button onClick={() => setOpen(true)} className="text-xs font-semibold text-brand hover:underline">ⓘ How does this system work?</button>;
   }
   return (
@@ -287,7 +306,7 @@ function HowItWorks({ open, setOpen }: { open: boolean; setOpen: (o: boolean) =>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">How this system works, in 30 seconds</h2>
           <p className="text-xs text-slate-500">An AI agent trades a $100,000 practice portfolio for Anchorline Capital's 14 families, fully on its own.</p>
         </div>
-        <button onClick={() => setOpen(false)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-500/10">Got it ✕</button>
+        {!fixed && <button onClick={() => setOpen(false)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-500/10">Got it ✕</button>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map((s) => (
@@ -661,5 +680,68 @@ function EmailInbox({ emails }: { emails: any[] }) {
         </div>
       )}
     </Card>
+  );
+}
+
+function Cover({ m, d, dark, setDark, goto, mounted, isOpen, lastRun, nextRun }: any) {
+  const emails = (d?.emails || []).length;
+  const stats: Record<Role, { big: string; small: string }> = {
+    owner: { big: usd(m.equity), small: `${pct(m.ret)} since the start` },
+    head: { big: `${m.closed.length} / 20`, small: `trades completed · ${emails} emails` },
+    family: { big: usd(m.equity / 14), small: "each family's 1/14 share" },
+  };
+  const what: Record<Role, string> = {
+    owner: "The big picture: how much the portfolio is worth, whether it is up or down, and what is held right now.",
+    head: "The full detail: every trade with its news reason, Karthik's emails, the rules in force and the daily AI cost.",
+    family: "Your family's own share: its value, profit or loss, and the stocks it owns. Choose from 14 families.",
+  };
+  return (
+    <div className="min-h-screen overflow-x-clip text-slate-800 dark:text-slate-100">
+      <div className="px-3 pt-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <div className="text-base font-extrabold tracking-tight text-brand sm:text-lg">ANCHORLINE<span className="ml-1 text-[10px] font-semibold tracking-[0.3em] text-slate-400">CAPITAL</span></div>
+          <button onClick={() => setDark(!dark)} aria-label="Toggle dark or light mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} className="grid h-10 w-10 place-items-center rounded-full border border-white/80 bg-white/80 text-base shadow-lg shadow-brand/5 backdrop-blur dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none">{dark ? "☀" : "☾"}</button>
+        </div>
+      </div>
+
+      <section className="mx-auto max-w-4xl px-4 pb-8 pt-10 text-center sm:pt-16">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm dark:bg-white/10 dark:text-slate-200"><span className="h-2 w-2 rounded-full bg-brand" />AI-run paper trading pilot · 14–18 Dec 2026</span>
+        <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-6xl">An AI that trades the news, <span className="text-brand">and shows its work</span></h1>
+        <p className="mx-auto mt-4 max-w-2xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">Anchorline Capital's agent manages a $100,000 practice portfolio for 14 client families. Every trade has a written reason and a news link. Choose your view to begin.</p>
+      </section>
+
+      <main className="mx-auto max-w-6xl space-y-8 px-4 pb-4 sm:px-6">
+        <div className="grid gap-5 md:grid-cols-3">
+          {ROLES.map((r, i) => (
+            <button key={r.id} onClick={() => goto(r.id)} className="group flex flex-col rounded-3xl border border-white/80 bg-white/80 p-6 text-left shadow-lg shadow-brand/5 backdrop-blur transition hover:-translate-y-1 hover:shadow-xl hover:shadow-brand/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none dark:hover:border-brand/50">
+              <div className="flex items-start justify-between">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand text-white shadow-lg shadow-brand/30"><Icon d={r.icon} className="h-6 w-6" /></span>
+                <span className="text-sm font-bold text-slate-300 dark:text-white/20">0{i + 1}</span>
+              </div>
+              <div className="mt-5 text-xl font-bold text-slate-900 dark:text-white">{r.name}</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-brand">{r.sub}</div>
+              <p className="mt-3 flex-1 text-sm text-slate-600 dark:text-slate-300">{what[r.id as Role]}</p>
+              <div className="mt-5 rounded-2xl bg-slate-500/10 px-4 py-3">
+                <div className="text-2xl font-bold text-slate-900 dark:text-white">{d ? stats[r.id as Role].big : "…"}</div>
+                <div className="text-xs text-slate-500">{d ? stats[r.id as Role].small : "loading"}</div>
+              </div>
+              <span className="mt-4 text-sm font-semibold text-brand">Open this view <span className="inline-block transition group-hover:translate-x-1">→</span></span>
+            </button>
+          ))}
+        </div>
+
+        {mounted && (
+          <div className="flex flex-wrap justify-center gap-2 text-xs">
+            <Chip dot={isOpen ? "bg-emerald-500" : "bg-slate-400"} label={isOpen ? "US market is open" : "US market is closed"} tip="The US stock market is open Mon–Fri, 8:00 pm to 2:30 am Indian time." />
+            <Chip dot="bg-sky-400" label={`Agent last ran ${ago(lastRun)} · next run ${fmtWhen(nextRun)}`} tip="The agent wakes up automatically twice every US trading day (times in your local time)." />
+          </div>
+        )}
+
+        <HowItWorks open fixed setOpen={() => {}} />
+      </main>
+
+      <HeroDecor />
+      <p className="mx-auto max-w-2xl px-6 pb-10 text-center text-xs text-slate-400">Paper trading only: practice money at real market prices. Nothing here is real money or investment advice.</p>
+    </div>
   );
 }
